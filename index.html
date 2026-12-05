@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Lyrics MindMap</title>
+  <style>
+    :root {
+      --bg-color: #121418;
+      --grid-color: #1e2229;
+      --panel-bg: rgba(26, 30, 38, 0.92);
+      --border-color: #323846;
+      --text-color: #e6edf3;
+      --accent-color: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger-color: #ef4444;
+      --success-color: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      touch-action: none;
+    }
+
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #canvas:active {
+      cursor: grabbing;
+    }
+
+    /* 上部ツールバー */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+      gap: 8px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      background: var(--panel-bg);
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      backdrop-filter: blur(8px);
+      align-items: center;
+    }
+
+    select, button, input {
+      background: #222731;
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 500;
+      transition: background 0.15s, transform 0.05s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    button:hover {
+      background: #2d3442;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.primary {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--danger-color);
+      color: #fca5a5;
+    }
+
+    /* ステータスバッジ */
+    #status {
+      font-size: 12px;
+      color: #9ca3af;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+
+    /* 下部ノード操作パネル（ノード選択時） */
+    .bottom-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: none;
+      gap: 8px;
+      align-items: center;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      z-index: 20;
+      max-width: 95vw;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .bottom-bar.active {
+      display: flex;
+    }
+
+    .color-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .color-dot.selected {
+      border-color: #fff;
+      transform: scale(1.15);
+    }
+
+    /* モーダル（テキスト編集・設定） */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      background: #1a1e26;
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+
+    .modal h3 {
+      margin-bottom: 12px;
+      font-size: 16px;
+    }
+
+    .modal label {
+      display: block;
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
+
+    .modal input, .modal textarea {
+      width: 100%;
+      background: #121418;
+      color: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 15px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .modal textarea {
+      height: 90px;
+      resize: vertical;
+      font-family: inherit;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    /* ヘルプ表示 */
+    .hint {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      font-size: 11px;
+      color: #6b7280;
+      pointer-events: none;
+    }
+
+    @media (max-width: 600px) {
+      .hint { display: none; }
+      button, select { padding: 6px 9px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="canvas"></canvas>
+
+  <!-- 上部バー -->
+  <div class="top-bar">
+    <div class="toolbar-group">
+      <select id="mapSelect" title="曲・テーマ切替"></select>
+      <button id="newMapBtn" title="新しいマップを作成">＋新規</button>
+      <button id="deleteMapBtn" class="danger" title="現在のマップを削除">削除</button>
+    </div>
+
+    <div class="toolbar-group">
+      <span id="status">未同期</span>
+      <button id="loadBtn" title="Gistから最新を取得">↓読込</button>
+      <button id="saveBtn" class="primary" title="Gistへ保存">↑保存</button>
+      <button id="centerBtn" title="中央へ戻る">⌖</button>
+      <button id="settingsBtn" title="GitHub Gist設定">⚙️</button>
+    </div>
+  </div>
+
+  <!-- ノード選択時のフローティングメニュー -->
+  <div class="bottom-bar" id="nodeMenu">
+    <button id="addChildBtn" class="primary">＋子ノード</button>
+    <button id="editNodeBtn">✎編集</button>
+    <div style="display:flex; gap:5px; align-items:center; padding: 0 4px;" id="colorPicker"></div>
+    <button id="deleteNodeBtn" class="danger">削除</button>
+  </div>
+
+  <div class="hint">
+    PC: ドラッグ移動 / ホイールズーム / ダブルクリック編集 / Tab子追加 / Enter兄弟追加
+  </div>
+
+  <!-- テキスト編集モーダル -->
+  <div class="modal-overlay" id="editModal">
+    <div class="modal">
+      <h3>フレーズ・キーワード編集</h3>
+      <textarea id="nodeTextInput" placeholder="歌詞のフレーズ、単語、連想イメージを入力..."></textarea>
+      <div class="modal-actions">
+        <button id="cancelEditBtn">キャンセル</button>
+        <button id="confirmEditBtn" class="primary">決定 (Ctrl+Enter)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gist設定モーダル -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+      <h3>GitHub Gist 同期設定</h3>
+      <p style="font-size:12px; color:#9ca3af; line-height:1.4;">
+        設定はブラウザのlocalStorageにのみ保存されます。
+      </p>
+      <label>GitHub Personal Access Token (gist権限)</label>
+      <input type="password" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+      <label>Gist ID</label>
+      <input type="text" id="gistIdInput" placeholder="例: a1b2c3d4e5f6g7h8i9j0">
+      <div class="modal-actions">
+        <button id="cancelSettingsBtn">閉じる</button>
+        <button id="saveSettingsBtn" class="primary">保存して同期</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // カラーパレット
+    const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#64748b'];
+
+    // アプリ状態
+    let appData = {
+      currentMapId: 'default',
+      maps: {
+        default: {
+          title: 'サンプル曲テーマ',
+          nodes: [
+            { id: 'root', text: '曲のタイトル・核となるテーマ', x: 0, y: 0, parentId: null, color: '#3b82f6' }
+          ]
+        }
+      }
+    };
+
+    // カメラ・操作状態
+    let camera = { x: 0, y: 0, zoom: 1 };
+    let selectedNodeId = null;
+    let draggingNodeId = null;
+    let isPanning = false;
+    let dragStart = { x: 0, y: 0 };
+    let nodeDragOffset = { x: 0, y: 0 };
+    let lastPinchDist = null;
+    let lastTapTime = 0;
+    let hasUnsavedChanges = false;
+
+    // 初期設定読み込み
+    const STORAGE_KEY_TOKEN = 'lyrics_map_gh_token';
+    const STORAGE_KEY_GIST = 'lyrics_map_gist_id';
+    const STORAGE_KEY_BACKUP = 'lyrics_map_local_backup';
+
+    function getToken() { return localStorage.getItem(STORAGE_KEY_TOKEN) || ''; }
+    function getGistId() { return localStorage.getItem(STORAGE_KEY_GIST) || ''; }
+
+    function setStatus(msg, color = '#9ca3af') {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.style.color = color;
+    }
+
+    function markDirty() {
+      hasUnsavedChanges = true;
+      setStatus('未保存の変更あり*', '#f59e0b');
+      localStorage.setItem(STORAGE_KEY_BACKUP, JSON.stringify(appData));
+    }
+
+    // キャンバスリサイズ
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+    window.addEventListener('resize', resize);
+
+    // 座標変換
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - window.innerWidth / 2 - camera.x) / camera.zoom,
+        y: (sy - window.innerHeight / 2 - camera.y) / camera.zoom
+      };
+    }
+
+    function worldToScreen(wx, wy) {
+      return {
+        x: wx * camera.zoom + window.innerWidth / 2 + camera.x,
+        y: wy * camera.zoom + window.innerHeight / 2 + camera.y
+      };
+    }
+
+    // 現在のマップ取得
+    function getCurrentMap() {
+      if (!appData.maps[appData.currentMapId]) {
+        const keys = Object.keys(appData.maps);
+        appData.currentMapId = keys[0];
+      }
+      return appData.maps[appData.currentMapId];
+    }
+
+    // ノードの描画サイズ計算
+    function getNodeDimensions(node) {
+      ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      const lines = (node.text || ' ').split('\n');
+      let maxW = 60;
+      lines.forEach(line => {
+        const w = ctx.measureText(line).width;
+        if (w > maxW) maxW = w;
+      });
+      const paddingX = 24;
+      const paddingY = 16;
+      const lineHeight = 20;
+      return {
+        w: maxW + paddingX,
+        h: Math.max(38, lines.length * lineHeight + paddingY),
+        lines,
+        lineHeight
+      };
+    }
+
+    // 描画ループ
+    function draw() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      // 背景グリッド
+      const gridSize = 40 * camera.zoom;
+      if (gridSize > 8) {
+        ctx.strokeStyle = '#1b1f26';
+        ctx.lineWidth = 1;
+        const offsetX = (w / 2 + camera.x) % gridSize;
+        const offsetY = (h / 2 + camera.y) % gridSize;
+        ctx.beginPath();
+        for (let x = offsetX; x < w; x += gridSize) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let y = offsetY; y < h; y += gridSize) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(w / 2 + camera.x, h / 2 + camera.y);
+      ctx.scale(camera.zoom, camera.zoom);
+
+      const map = getCurrentMap();
+      const nodeMap = {};
+      map.nodes.forEach(n => nodeMap[n.id] = n);
+
+      // 接続線（ベジェ曲線）の描画
+      map.nodes.forEach(node => {
+        if (node.parentId && nodeMap[node.parentId]) {
+          const parent = nodeMap[node.parentId];
+          ctx.beginPath();
+          ctx.moveTo(parent.x, parent.y);
+          const midX = (parent.x + node.x) / 2;
+          ctx.bezierCurveTo(midX, parent.y, midX, node.y, node.x, node.y);
+          ctx.strokeStyle = node.color || '#4b5563';
+          ctx.lineWidth = 2.5;
+          ctx.globalAlpha = 0.75;
+          ctx.stroke();
+          ctx.globalAlpha = 1.0;
+        }
+      });
+
+      // ノードの描画
+      map.nodes.forEach(node => {
+        const dim = getNodeDimensions(node);
+        const rx = node.x - dim.w / 2;
+        const ry = node.y - dim.h / 2;
+        const radius = 10;
+        const isSelected = node.id === selectedNodeId;
+
+        // 影
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+        ctx.shadowBlur = isSelected ? 14 : 6;
+        ctx.shadowOffsetY = 3;
+
+        // 背景ボックス
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, dim.w, dim.h, radius);
+        ctx.fillStyle = node.parentId === null ? (node.color || '#3b82f6') : '#1e232d';
+        ctx.fill();
+
+        ctx.shadowColor = 'transparent';
+
+        // 枠線
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.strokeStyle = isSelected ? '#ffffff' : (node.color || '#3b82f6');
+        ctx.stroke();
+
+        // テキスト
+        ctx.fillStyle = '#ffffff';
+        ctx.font = node.parentId === null
+          ? 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+          : '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const totalTextH = dim.lines.length * dim.lineHeight;
+        const startY = node.y - totalTextH / 2 + dim.lineHeight / 2;
+        dim.lines.forEach((line, idx) => {
+          ctx.fillText(line, node.x, startY + idx * dim.lineHeight);
+        });
+      });
+
+      ctx.restore();
+    }
+
+    // ヒットテスト
+    function hitTest(wx, wy) {
+      const map = getCurrentMap();
+      for (let i = map.nodes.length - 1; i >= 0; i--) {
+        const n = map.nodes[i];
+        const dim = getNodeDimensions(n);
+        if (
+          wx >= n.x - dim.w / 2 &&
+          wx <= n.x + dim.w / 2 &&
+          wy >= n.y - dim.h / 2 &&
+          wy <= n.y + dim.h / 2
+        ) {
+          return n;
+        }
+      }
+      return null;
+    }
+
+    // 選択状態の更新と下部メニュー制御
+    function selectNode(id) {
+      selectedNodeId = id;
+      const menu = document.getElementById('nodeMenu');
+      if (id) {
+        menu.classList.add('active');
+        const map = getCurrentMap();
+        const node = map.nodes.find(n => n.id === id);
+        document.getElementById('deleteNodeBtn').style.display = node && node.parentId === null ? 'none' : 'inline-flex';
+        updateColorPickerUI(node ? node.color : COLORS[0]);
+      } else {
+        menu.classList.remove('active');
+      }
+      draw();
+    }
+
+    // カラーピッカーUI生成
+    function initColorPicker() {
+      const container = document.getElementById('colorPicker');
+      container.innerHTML = '';
+      COLORS.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = 'color-dot';
+        btn.style.backgroundColor = c;
+        btn.onclick = () => {
+          if (!selectedNodeId) return;
+          const node = getCurrentMap().nodes.find(n => n.id === selectedNodeId);
+          if (node) {
+            node.color = c;
+            updateColorPickerUI(c);
+            markDirty();
+            draw();
+          }
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function updateColorPickerUI(activeColor) {
+      document.querySelectorAll('.color-dot').forEach(dot => {
+        dot.classList.toggle('selected', rgbToHex(dot.style.backgroundColor) === activeColor.toLowerCase());
+      });
+    }
+
+    function rgbToHex(rgb) {
+      if (rgb.startsWith('#')) return rgb.toLowerCase();
+      const res = rgb.match(/\d+/g);
+      if (!res) return '';
+      return '#' + res.slice(0, 3).map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
+    }
+
+    // ノード追加・編集・削除
+    function addChildNode(parentId) {
+      const map = getCurrentMap();
+      const parent = map.nodes.find(n => n.id === parentId) || map.nodes[0];
+      const siblings = map.nodes.filter(n => n.parentId === parent.id);
+      const angle = (siblings.length * 0.6) - 0.5;
+      const dist = 160;
+      const newNode = {
+        id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        text: '新しいフレーズ',
+        x: parent.x + Math.cos(angle) * dist,
+        y: parent.y + Math.sin(angle) * dist + (siblings.length * 45),
+        parentId: parent.id,
+        color: parent.color || COLORS[0]
+      };
+      map.nodes.push(newNode);
+      selectNode(newNode.id);
+      markDirty();
+      openEditModal(newNode);
+    }
+
+    function addSiblingNode(nodeId) {
+      const map = getCurrentMap();
+      const current = map.nodes.find(n => n.id === nodeId);
+      if (!current || !current.parentId) {
+        addChildNode(current ? current.id : 'root');
+        return;
+      }
+      addChildNode(current.parentId);
+    }
+
+    function deleteNode(nodeId) {
+      const map = getCurrentMap();
+      const target = map.nodes.find(n => n.id === nodeId);
+      if (!target || target.parentId === null) return;
+
+      // 子孫ノードも再帰的に削除
+      const toDelete = new Set([nodeId]);
+      let added = true;
+      while (added) {
+        added = false;
+        map.nodes.forEach(n => {
+          if (n.parentId && toDelete.has(n.parentId) && !toDelete.has(n.id)) {
+            toDelete.add(n.id);
+            added = true;
+          }
+        });
+      }
+      map.nodes = map.nodes.filter(n => !toDelete.has(n.id));
+      selectNode(null);
+      markDirty();
+    }
+
+    // 編集モーダル
+    let editingNode = null;
+    function openEditModal(node) {
+      if (!node) return;
+      editingNode = node;
+      const modal = document.getElementById('editModal');
+      const input = document.getElementById('nodeTextInput');
+      input.value = node.text === '新しいフレーズ' ? '' : node.text;
+      modal.classList.add('active');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeEditModal(save) {
+      const modal = document.getElementById('editModal');
+      if (save && editingNode) {
+        const val = document.getElementById('nodeTextInput').value.trim();
+        editingNode.text = val || '（空白）';
+        markDirty();
+        draw();
+      }
+      editingNode = null;
+      modal.classList.remove('active');
+    }
+
+    // マウス操作
+    canvas.addEventListener('mousedown', e => {
+      const pos = screenToWorld(e.clientX, e.clientY);
+      const hit = hitTest(pos.x, pos.y);
+      if (hit) {
+        selectNode(hit.id);
+        draggingNodeId = hit.id;
+        nodeDragOffset = { x: pos.x - hit.x, y: pos.y - hit.y };
+      } else {
+        selectNode(null);
+        isPanning = true;
+        dragStart = { x: e.clientX - camera.x, y: e.clientY - camera.y };
+      }
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (draggingNodeId) {
+        const pos = screenToWorld(e.clientX, e.clientY);
+        const node = getCurrentMap().nodes.find(n => n.id === draggingNodeId);
+        if (node) {
+          node.x = pos.x - nodeDragOffset.x;
+          node.y = pos.y - nodeDragOffset.y;
+          markDirty();
+          draw();
+        }
+      } else if (isPanning) {
+        camera.x = e.clientX - dragStart.x;
+        camera.y = e.clientY - dragStart.y;
+        draw();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      draggingNodeId = null;
+      isPanning = false;
+    });
+
+    canvas.addEventListener('dblclick', e => {
+      const pos = screenToWorld(e.clientX, e.clientY);
+      const hit = hitTest(pos.x, pos.y);
+      if (hit) {
+        openEditModal(hit);
+      } else {
+        // 空白ダブルクリックでルートから新規子ノード追加
+        const map = getCurrentMap();
+        const root = map.nodes.find(n => n.parentId === null) || map.nodes[0];
+        const newNode = {
+          id: 'n_' + Date.now(),
+          text: '新しいフレーズ',
+          x: pos.x,
+          y: pos.y,
+          parentId: root.id,
+          color: root.color || COLORS[0]
+        };
+        map.nodes.push(newNode);
+        selectNode(newNode.id);
+        markDirty();
+        openEditModal(newNode);
+      }
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+      const newZoom = Math.min(Math.max(camera.zoom * zoomFactor, 0.25), 3.0);
+      camera.zoom = newZoom;
+      draw();
+    }, { passive: false });
+
+    // タッチ操作（スマホ対応：1本指移動・2本指ピンチ・ダブルタップ）
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        const now = Date.now();
+        const pos = screenToWorld(t.clientX, t.clientY);
+        const hit = hitTest(pos.x, pos.y);
+
+        // ダブルタップ判定
+        if (now - lastTapTime < 300 && hit) {
+          openEditModal(hit);
+          lastTapTime = 0;
+          return;
+        }
+        lastTapTime = now;
+
+        if (hit) {
+          selectNode(hit.id);
+          draggingNodeId = hit.id;
+          nodeDragOffset = { x: pos.x - hit.x, y: pos.y - hit.y };
+        } else {
+          selectNode(null);
+          isPanning = true;
+          dragStart = { x: t.clientX - camera.x, y: t.clientY - camera.y };
+        }
+      } else if (e.touches.length === 2) {
+        draggingNodeId = null;
+        isPanning = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        lastPinchDist = Math.hypot(dx, dy);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        if (draggingNodeId) {
+          const pos = screenToWorld(t.clientX, t.clientY);
+          const node = getCurrentMap().nodes.find(n => n.id === draggingNodeId);
+          if (node) {
+            node.x = pos.x - nodeDragOffset.x;
+            node.y = pos.y - nodeDragOffset.y;
+            markDirty();
+            draw();
+          }
+        } else if (isPanning) {
+          camera.x = t.clientX - dragStart.x;
+          camera.y = t.clientY - dragStart.y;
+          draw();
+        }
+      } else if (e.touches.length === 2 && lastPinchDist) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const scale = dist / lastPinchDist;
+        camera.zoom = Math.min(Math.max(camera.zoom * scale, 0.25), 3.0);
+        lastPinchDist = dist;
+        draw();
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', () => {
+      draggingNodeId = null;
+      isPanning = false;
+      lastPinchDist = null;
+    });
+
+    // キーボードショートカット（PC用）
+    window.addEventListener('keydown', e => {
+      if (document.querySelector('.modal-overlay.active')) {
+        if (e.key === 'Escape') {
+          closeEditModal(false);
+          document.getElementById('settingsModal').classList.remove('active');
+        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          closeEditModal(true);
+        }
+        return;
+      }
+
+      if (!selectedNodeId) return;
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        addChildNode(selectedNodeId);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        addSiblingNode(selectedNodeId);
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        deleteNode(selectedNodeId);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        const node = getCurrentMap().nodes.find(n => n.id === selectedNodeId);
+        openEditModal(node);
+      }
+    });
+
+    // マップ選択UI更新
+    function refreshMapSelect() {
+      const sel = document.getElementById('mapSelect');
+      sel.innerHTML = '';
+      Object.entries(appData.maps).forEach(([id, map]) => {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = map.title;
+        if (id === appData.currentMapId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    document.getElementById('mapSelect').addEventListener('change', e => {
+      appData.currentMapId = e.target.value;
+      camera = { x: 0, y: 0, zoom: 1 };
+      selectNode(null);
+      draw();
+    });
+
+    document.getElementById('newMapBtn').addEventListener('click', () => {
+      const title = prompt('新しい曲・マップのタイトルを入力してください:');
+      if (!title || !title.trim()) return;
+      const id = 'map_' + Date.now();
+      appData.maps[id] = {
+        title: title.trim(),
+        nodes: [
+          { id: 'root', text: title.trim(), x: 0, y: 0, parentId: null, color: '#3b82f6' }
+        ]
+      };
+      appData.currentMapId = id;
+      camera = { x: 0, y: 0, zoom: 1 };
+      refreshMapSelect();
+      selectNode(null);
+      markDirty();
+    });
+
+    document.getElementById('deleteMapBtn').addEventListener('click', () => {
+      const keys = Object.keys(appData.maps);
+      if (keys.length <= 1) {
+        alert('最後の1つのマップは削除できません。');
+        return;
+      }
+      const cur = getCurrentMap();
+      if (!confirm(`「${cur.title}」を削除しますか？`)) return;
+      delete appData.maps[appData.currentMapId];
+      appData.currentMapId = Object.keys(appData.maps)[0];
+      refreshMapSelect();
+      selectNode(null);
+      markDirty();
+    });
+
+    // ボタンイベント類
+    document.getElementById('addChildBtn').onclick = () => selectedNodeId && addChildNode(selectedNodeId);
+    document.getElementById('editNodeBtn').onclick = () => {
+      const node = getCurrentMap().nodes.find(n => n.id === selectedNodeId);
+      openEditModal(node);
+    };
+    document.getElementById('deleteNodeBtn').onclick = () => selectedNodeId && deleteNode(selectedNodeId);
+    document.getElementById('cancelEditBtn').onclick = () => closeEditModal(false);
+    document.getElementById('confirmEditBtn').onclick = () => closeEditModal(true);
+    document.getElementById('centerBtn').onclick = () => {
+      camera = { x: 0, y: 0, zoom: 1 };
+      draw();
+    };
+
+    // GitHub Gist API 通信処理
+    async function loadFromGist() {
+      const token = getToken();
+      const gistId = getGistId();
+      if (!token || !gistId) {
+        setStatus('設定未完了', '#f59e0b');
+        return;
+      }
+      setStatus('読込中...', '#3b82f6');
+      try {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json'
+          },
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const file = data.files['lyrics_map.json'] || Object.values(data.files)[0];
+        if (file && file.content) {
+          const parsed = JSON.parse(file.content);
+          if (parsed && parsed.maps && Object.keys(parsed.maps).length > 0) {
+            appData = parsed;
+            hasUnsavedChanges = false;
+            localStorage.setItem(STORAGE_KEY_BACKUP, JSON.stringify(appData));
+            refreshMapSelect();
+            selectNode(null);
+            setStatus('同期完了', '#10b981');
+          } else {
+            // 初回空Gistの場合は現在の初期データを保存
+            await saveToGist();
+          }
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus('読込エラー', '#ef4444');
+        alert('Gistからの読み込みに失敗しました。TokenとGist IDを確認してください。\n' + err.message);
+      }
+    }
+
+    async function saveToGist() {
+      const token = getToken();
+      const gistId = getGistId();
+      if (!token || !gistId) {
+        document.getElementById('settingsModal').classList.add('active');
+        return;
+      }
+      setStatus('保存中...', '#3b82f6');
+      try {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            files: {
+              'lyrics_map.json': {
+                content: JSON.stringify(appData, null, 2)
+              }
+            }
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        hasUnsavedChanges = false;
+        localStorage.setItem(STORAGE_KEY_BACKUP, JSON.stringify(appData));
+        const now = new Date();
+        const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+        setStatus(`保存済 (${timeStr})`, '#10b981');
+      } catch (err) {
+        console.error(err);
+        setStatus('保存エラー', '#ef4444');
+        alert('Gistへの保存に失敗しました。\n' + err.message);
+      }
+    }
+
+    document.getElementById('loadBtn').onclick = () => {
+      if (hasUnsavedChanges && !confirm('未保存の変更が破棄されますが、Gistから最新データを読み込みますか？')) return;
+      loadFromGist();
+    };
+    document.getElementById('saveBtn').onclick = saveToGist;
+
+    // 設定モーダル制御
+    document.getElementById('settingsBtn').onclick = () => {
+      document.getElementById('tokenInput').value = getToken();
+      document.getElementById('gistIdInput').value = getGistId();
+      document.getElementById('settingsModal').classList.add('active');
+    };
+    document.getElementById('cancelSettingsBtn').onclick = () => {
+      document.getElementById('settingsModal').classList.remove('active');
+    };
+    document.getElementById('saveSettingsBtn').onclick = async () => {
+      const t = document.getElementById('tokenInput').value.trim();
+      const g = document.getElementById('gistIdInput').value.trim();
+      localStorage.setItem(STORAGE_KEY_TOKEN, t);
+      localStorage.setItem(STORAGE_KEY_GIST, g);
+      document.getElementById('settingsModal').classList.remove('active');
+      await loadFromGist();
+    };
+
+    // ページ離脱時の未保存警告
+    window.addEventListener('beforeunload', e => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    // 初期化実行
+    (function init() {
+      initColorPicker();
+      const backup = localStorage.getItem(STORAGE_KEY_BACKUP);
+      if (backup) {
+        try { appData = JSON.parse(backup); } catch (_) {}
+      }
+      refreshMapSelect();
+      resize();
+      if (getToken() && getGistId()) {
+        loadFromGist();
+      } else {
+        setStatus('⚙️からGist設定', '#f59e0b');
+      }
+    })();
+  </script>
+</body>
+</html>
