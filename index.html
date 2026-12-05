@@ -2,19 +2,23 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Lyrics MindMap</title>
   <style>
     :root {
       --bg-color: #121418;
-      --grid-color: #1e2229;
-      --panel-bg: rgba(26, 30, 38, 0.92);
+      --grid-color: #1b1f26;
+      --panel-bg: rgba(26, 30, 38, 0.94);
       --border-color: #323846;
       --text-color: #e6edf3;
       --accent-color: #3b82f6;
       --accent-hover: #2563eb;
       --danger-color: #ef4444;
       --success-color: #10b981;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     * {
@@ -23,6 +27,7 @@
       padding: 0;
       user-select: none;
       -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body, html {
@@ -49,9 +54,9 @@
     /* 上部ツールバー */
     .top-bar {
       position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: calc(10px + var(--safe-top));
+      left: 10px;
+      right: 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -62,14 +67,16 @@
 
     .toolbar-group {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       pointer-events: auto;
       background: var(--panel-bg);
-      padding: 6px 10px;
+      padding: 6px 8px;
       border-radius: 12px;
       border: 1px solid var(--border-color);
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       align-items: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
     select, button, input {
@@ -77,18 +84,26 @@
       color: var(--text-color);
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      padding: 6px 12px;
+      padding: 8px 12px;
       font-size: 14px;
       outline: none;
+      min-height: 38px;
+    }
+
+    select {
+      max-width: 180px;
+      text-overflow: ellipsis;
     }
 
     button {
       cursor: pointer;
-      font-weight: 500;
+      font-weight: 600;
       transition: background 0.15s, transform 0.05s;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 4px;
+      white-space: nowrap;
     }
 
     button:hover {
@@ -96,7 +111,7 @@
     }
 
     button:active {
-      transform: scale(0.97);
+      transform: scale(0.95);
     }
 
     button.primary {
@@ -110,7 +125,7 @@
     }
 
     button.danger {
-      background: rgba(239, 68, 68, 0.15);
+      background: rgba(239, 68, 68, 0.16);
       border-color: var(--danger-color);
       color: #fca5a5;
     }
@@ -119,54 +134,75 @@
     #status {
       font-size: 12px;
       color: #9ca3af;
-      padding: 0 4px;
+      padding: 0 6px;
       white-space: nowrap;
+      font-weight: 500;
     }
 
     /* 下部ノード操作パネル（ノード選択時） */
     .bottom-bar {
       position: fixed;
-      bottom: 20px;
+      bottom: calc(16px + var(--safe-bottom));
       left: 50%;
       transform: translateX(-50%);
       background: var(--panel-bg);
       border: 1px solid var(--border-color);
       border-radius: 16px;
-      padding: 10px 14px;
+      padding: 10px 12px;
       display: none;
       gap: 8px;
       align-items: center;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
       z-index: 20;
-      max-width: 95vw;
-      flex-wrap: wrap;
-      justify-content: center;
+      max-width: calc(100vw - 20px);
     }
 
     .bottom-bar.active {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .node-actions-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .color-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 0 2px;
+      width: 100%;
     }
 
     .color-dot {
-      width: 22px;
-      height: 22px;
+      width: 26px;
+      height: 26px;
+      min-height: 26px;
       border-radius: 50%;
-      border: 2px solid transparent;
+      border: 2px solid rgba(255,255,255,0.2);
       cursor: pointer;
       padding: 0;
     }
 
     .color-dot.selected {
       border-color: #fff;
-      transform: scale(1.15);
+      transform: scale(1.18);
+      box-shadow: 0 0 8px rgba(255,255,255,0.5);
     }
 
     /* モーダル（テキスト編集・設定） */
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(0, 0, 0, 0.72);
       display: none;
       align-items: center;
       justify-content: center;
@@ -182,14 +218,14 @@
       background: #1a1e26;
       border: 1px solid var(--border-color);
       border-radius: 16px;
-      padding: 20px;
+      padding: 18px;
       width: 100%;
-      max-width: 420px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      max-width: 440px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.7);
     }
 
     .modal h3 {
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       font-size: 16px;
     }
 
@@ -197,24 +233,26 @@
       display: block;
       font-size: 12px;
       color: #9ca3af;
-      margin-top: 10px;
+      margin-top: 12px;
       margin-bottom: 4px;
     }
 
+    /* iOS Safariの自動ズーム防止のためfont-sizeは16px以上 */
     .modal input, .modal textarea {
       width: 100%;
       background: #121418;
       color: #fff;
       border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 10px;
-      font-size: 15px;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 16px;
+      line-height: 1.5;
       user-select: text;
       -webkit-user-select: text;
     }
 
     .modal textarea {
-      height: 90px;
+      height: 110px;
       resize: vertical;
       font-family: inherit;
     }
@@ -223,10 +261,16 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-      margin-top: 16px;
+      margin-top: 14px;
     }
 
-    /* ヘルプ表示 */
+    .modal-actions button {
+      min-height: 42px;
+      padding: 8px 16px;
+      font-size: 15px;
+    }
+
+    /* PC向け操作ヒント */
     .hint {
       position: fixed;
       bottom: 12px;
@@ -236,9 +280,65 @@
       pointer-events: none;
     }
 
-    @media (max-width: 600px) {
+    /* スマホ・タブレット向けレスポンシブ調整 */
+    @media (max-width: 768px) {
       .hint { display: none; }
-      button, select { padding: 6px 9px; font-size: 13px; }
+
+      .top-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+
+      .toolbar-group {
+        width: 100%;
+        justify-content: space-between;
+        padding: 5px 8px;
+      }
+
+      .toolbar-group.map-group select {
+        flex: 1;
+        max-width: none;
+        font-size: 15px;
+      }
+
+      .toolbar-group.sync-group {
+        justify-content: flex-end;
+      }
+
+      #status {
+        margin-right: auto;
+        font-size: 11px;
+      }
+
+      button, select {
+        min-height: 40px;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+
+      .bottom-bar {
+        bottom: calc(12px + var(--safe-bottom));
+        left: 10px;
+        right: 10px;
+        transform: none;
+        width: auto;
+        max-width: none;
+        padding: 10px;
+      }
+
+      .node-actions-row button {
+        flex: 1;
+        min-height: 42px;
+        font-size: 13px;
+        padding: 6px 4px;
+      }
+
+      /* スマホではキーボードに隠れないようモーダルを上寄せ */
+      .modal-overlay {
+        align-items: flex-start;
+        padding-top: calc(24px + var(--safe-top));
+      }
     }
   </style>
 </head>
@@ -248,27 +348,30 @@
 
   <!-- 上部バー -->
   <div class="top-bar">
-    <div class="toolbar-group">
+    <div class="toolbar-group map-group">
       <select id="mapSelect" title="曲・テーマ切替"></select>
       <button id="newMapBtn" title="新しいマップを作成">＋新規</button>
       <button id="deleteMapBtn" class="danger" title="現在のマップを削除">削除</button>
     </div>
 
-    <div class="toolbar-group">
+    <div class="toolbar-group sync-group">
       <span id="status">未同期</span>
       <button id="loadBtn" title="Gistから最新を取得">↓読込</button>
       <button id="saveBtn" class="primary" title="Gistへ保存">↑保存</button>
-      <button id="centerBtn" title="中央へ戻る">⌖</button>
+      <button id="fitBtn" title="全体が画面に収まるよう表示">⛶</button>
       <button id="settingsBtn" title="GitHub Gist設定">⚙️</button>
     </div>
   </div>
 
   <!-- ノード選択時のフローティングメニュー -->
   <div class="bottom-bar" id="nodeMenu">
-    <button id="addChildBtn" class="primary">＋子ノード</button>
-    <button id="editNodeBtn">✎編集</button>
-    <div style="display:flex; gap:5px; align-items:center; padding: 0 4px;" id="colorPicker"></div>
-    <button id="deleteNodeBtn" class="danger">削除</button>
+    <div class="node-actions-row">
+      <button id="addChildBtn" class="primary">＋子</button>
+      <button id="addSiblingBtn">＋兄弟</button>
+      <button id="editNodeBtn">✎編集</button>
+      <button id="deleteNodeBtn" class="danger">削除</button>
+    </div>
+    <div class="color-row" id="colorPicker"></div>
   </div>
 
   <div class="hint">
@@ -282,7 +385,7 @@
       <textarea id="nodeTextInput" placeholder="歌詞のフレーズ、単語、連想イメージを入力..."></textarea>
       <div class="modal-actions">
         <button id="cancelEditBtn">キャンセル</button>
-        <button id="confirmEditBtn" class="primary">決定 (Ctrl+Enter)</button>
+        <button id="confirmEditBtn" class="primary">決定</button>
       </div>
     </div>
   </div>
@@ -292,7 +395,7 @@
     <div class="modal">
       <h3>GitHub Gist 同期設定</h3>
       <p style="font-size:12px; color:#9ca3af; line-height:1.4;">
-        設定はブラウザのlocalStorageにのみ保存されます。
+        設定は端末のブラウザ内にのみ保存されます。
       </p>
       <label>GitHub Personal Access Token (gist権限)</label>
       <input type="password" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
@@ -333,16 +436,17 @@
     let dragStart = { x: 0, y: 0 };
     let nodeDragOffset = { x: 0, y: 0 };
     let lastPinchDist = null;
+    let lastPinchCenter = null;
     let lastTapTime = 0;
     let hasUnsavedChanges = false;
 
-    // 初期設定読み込み
     const STORAGE_KEY_TOKEN = 'lyrics_map_gh_token';
     const STORAGE_KEY_GIST = 'lyrics_map_gist_id';
     const STORAGE_KEY_BACKUP = 'lyrics_map_local_backup';
 
     function getToken() { return localStorage.getItem(STORAGE_KEY_TOKEN) || ''; }
     function getGistId() { return localStorage.getItem(STORAGE_KEY_GIST) || ''; }
+    function isMobile() { return window.innerWidth <= 768; }
 
     function setStatus(msg, color = '#9ca3af') {
       const el = document.getElementById('status');
@@ -352,7 +456,7 @@
 
     function markDirty() {
       hasUnsavedChanges = true;
-      setStatus('未保存の変更あり*', '#f59e0b');
+      setStatus('未保存*', '#f59e0b');
       localStorage.setItem(STORAGE_KEY_BACKUP, JSON.stringify(appData));
     }
 
@@ -374,13 +478,6 @@
       };
     }
 
-    function worldToScreen(wx, wy) {
-      return {
-        x: wx * camera.zoom + window.innerWidth / 2 + camera.x,
-        y: wy * camera.zoom + window.innerHeight / 2 + camera.y
-      };
-    }
-
     // 現在のマップ取得
     function getCurrentMap() {
       if (!appData.maps[appData.currentMapId]) {
@@ -392,22 +489,62 @@
 
     // ノードの描画サイズ計算
     function getNodeDimensions(node) {
-      ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      const fontSize = isMobile() ? 15 : 14;
+      ctx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
       const lines = (node.text || ' ').split('\n');
-      let maxW = 60;
+      let maxW = 70;
       lines.forEach(line => {
         const w = ctx.measureText(line).width;
         if (w > maxW) maxW = w;
       });
-      const paddingX = 24;
-      const paddingY = 16;
-      const lineHeight = 20;
+      const paddingX = 26;
+      const paddingY = 18;
+      const lineHeight = 22;
       return {
         w: maxW + paddingX,
-        h: Math.max(38, lines.length * lineHeight + paddingY),
+        h: Math.max(42, lines.length * lineHeight + paddingY),
         lines,
         lineHeight
       };
+    }
+
+    // 全体が画面に収まるようにカメラをフィットさせる
+    function fitToScreen() {
+      const map = getCurrentMap();
+      if (!map || map.nodes.length === 0) {
+        camera = { x: 0, y: 0, zoom: 1 };
+        draw();
+        return;
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      map.nodes.forEach(n => {
+        const dim = getNodeDimensions(n);
+        minX = Math.min(minX, n.x - dim.w / 2);
+        maxX = Math.max(maxX, n.x + dim.w / 2);
+        minY = Math.min(minY, n.y - dim.h / 2);
+        maxY = Math.max(maxY, n.y + dim.h / 2);
+      });
+
+      const contentW = Math.max(maxX - minX, 120);
+      const contentH = Math.max(maxY - minY, 80);
+      const topOffset = isMobile() ? 110 : 70;
+      const bottomOffset = isMobile() ? 130 : 90;
+      const availW = window.innerWidth - 40;
+      const availH = Math.max(window.innerHeight - topOffset - bottomOffset, 150);
+
+      const scaleX = availW / contentW;
+      const scaleY = availH / contentH;
+      const targetZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.3), 1.15);
+
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+      const verticalShift = (topOffset - bottomOffset) / 2;
+
+      camera.zoom = targetZoom;
+      camera.x = -centerX * targetZoom;
+      camera.y = -centerY * targetZoom + verticalShift;
+      draw();
     }
 
     // 描画ループ
@@ -464,12 +601,11 @@
         const dim = getNodeDimensions(node);
         const rx = node.x - dim.w / 2;
         const ry = node.y - dim.h / 2;
-        const radius = 10;
+        const radius = 12;
         const isSelected = node.id === selectedNodeId;
 
-        // 影
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-        ctx.shadowBlur = isSelected ? 14 : 6;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = isSelected ? 16 : 6;
         ctx.shadowOffsetY = 3;
 
         // 背景ボックス
@@ -481,15 +617,16 @@
         ctx.shadowColor = 'transparent';
 
         // 枠線
-        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.lineWidth = isSelected ? 3.5 : 2;
         ctx.strokeStyle = isSelected ? '#ffffff' : (node.color || '#3b82f6');
         ctx.stroke();
 
         // テキスト
         ctx.fillStyle = '#ffffff';
+        const baseFont = isMobile() ? 15 : 14;
         ctx.font = node.parentId === null
-          ? 'bold 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-          : '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ? `bold ${baseFont + 1}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
+          : `500 ${baseFont}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
@@ -503,17 +640,18 @@
       ctx.restore();
     }
 
-    // ヒットテスト
+    // ヒットテスト（スマホでは指でタップしやすいよう判定を少し広めに取る）
     function hitTest(wx, wy) {
       const map = getCurrentMap();
+      const pad = isMobile() ? 10 / camera.zoom : 2;
       for (let i = map.nodes.length - 1; i >= 0; i--) {
         const n = map.nodes[i];
         const dim = getNodeDimensions(n);
         if (
-          wx >= n.x - dim.w / 2 &&
-          wx <= n.x + dim.w / 2 &&
-          wy >= n.y - dim.h / 2 &&
-          wy <= n.y + dim.h / 2
+          wx >= n.x - dim.w / 2 - pad &&
+          wx <= n.x + dim.w / 2 + pad &&
+          wy >= n.y - dim.h / 2 - pad &&
+          wy <= n.y + dim.h / 2 + pad
         ) {
           return n;
         }
@@ -529,7 +667,9 @@
         menu.classList.add('active');
         const map = getCurrentMap();
         const node = map.nodes.find(n => n.id === id);
-        document.getElementById('deleteNodeBtn').style.display = node && node.parentId === null ? 'none' : 'inline-flex';
+        const isRoot = node && node.parentId === null;
+        document.getElementById('deleteNodeBtn').style.display = isRoot ? 'none' : 'inline-flex';
+        document.getElementById('addSiblingBtn').style.display = isRoot ? 'none' : 'inline-flex';
         updateColorPickerUI(node ? node.color : COLORS[0]);
       } else {
         menu.classList.remove('active');
@@ -572,18 +712,29 @@
       return '#' + res.slice(0, 3).map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
     }
 
-    // ノード追加・編集・削除
+    // ノード追加・編集・削除（スマホ縦画面では下方向にも展開しやすい配置に調整）
     function addChildNode(parentId) {
       const map = getCurrentMap();
       const parent = map.nodes.find(n => n.id === parentId) || map.nodes[0];
       const siblings = map.nodes.filter(n => n.parentId === parent.id);
-      const angle = (siblings.length * 0.6) - 0.5;
-      const dist = 160;
+
+      let offsetX, offsetY;
+      if (isMobile()) {
+        // スマホ縦画面で見切れにくいよう斜め下〜横方向に配置
+        offsetX = ((siblings.length % 2 === 0 ? 1 : -1) * 70) + (siblings.length * 15);
+        offsetY = 95 + (siblings.length * 48);
+      } else {
+        const angle = (siblings.length * 0.55) - 0.4;
+        const dist = 170;
+        offsetX = Math.cos(angle) * dist;
+        offsetY = Math.sin(angle) * dist + (siblings.length * 45);
+      }
+
       const newNode = {
         id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         text: '新しいフレーズ',
-        x: parent.x + Math.cos(angle) * dist,
-        y: parent.y + Math.sin(angle) * dist + (siblings.length * 45),
+        x: parent.x + offsetX,
+        y: parent.y + offsetY,
         parentId: parent.id,
         color: parent.color || COLORS[0]
       };
@@ -608,7 +759,6 @@
       const target = map.nodes.find(n => n.id === nodeId);
       if (!target || target.parentId === null) return;
 
-      // 子孫ノードも再帰的に削除
       const toDelete = new Set([nodeId]);
       let added = true;
       while (added) {
@@ -634,7 +784,7 @@
       const input = document.getElementById('nodeTextInput');
       input.value = node.text === '新しいフレーズ' ? '' : node.text;
       modal.classList.add('active');
-      setTimeout(() => input.focus(), 50);
+      setTimeout(() => input.focus(), 60);
     }
 
     function closeEditModal(save) {
@@ -692,7 +842,6 @@
       if (hit) {
         openEditModal(hit);
       } else {
-        // 空白ダブルクリックでルートから新規子ノード追加
         const map = getCurrentMap();
         const root = map.nodes.find(n => n.parentId === null) || map.nodes[0];
         const newNode = {
@@ -713,12 +862,11 @@
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
       const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-      const newZoom = Math.min(Math.max(camera.zoom * zoomFactor, 0.25), 3.0);
-      camera.zoom = newZoom;
+      camera.zoom = Math.min(Math.max(camera.zoom * zoomFactor, 0.25), 3.0);
       draw();
     }, { passive: false });
 
-    // タッチ操作（スマホ対応：1本指移動・2本指ピンチ・ダブルタップ）
+    // タッチ操作（1本指移動・2本指ピンチズーム＆パン・ダブルタップ編集）
     canvas.addEventListener('touchstart', e => {
       if (e.touches.length === 1) {
         const t = e.touches[0];
@@ -726,7 +874,6 @@
         const pos = screenToWorld(t.clientX, t.clientY);
         const hit = hitTest(pos.x, pos.y);
 
-        // ダブルタップ判定
         if (now - lastTapTime < 300 && hit) {
           openEditModal(hit);
           lastTapTime = 0;
@@ -749,6 +896,10 @@
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         lastPinchDist = Math.hypot(dx, dy);
+        lastPinchCenter = {
+          x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+          y: (e.touches[0].clientY + e.touches[1].clientY) / 2
+        };
       }
     }, { passive: false });
 
@@ -775,8 +926,20 @@
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         const dist = Math.hypot(dx, dy);
         const scale = dist / lastPinchDist;
+
+        const center = {
+          x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+          y: (e.touches[0].clientY + e.touches[1].clientY) / 2
+        };
+
+        if (lastPinchCenter) {
+          camera.x += center.x - lastPinchCenter.x;
+          camera.y += center.y - lastPinchCenter.y;
+        }
+
         camera.zoom = Math.min(Math.max(camera.zoom * scale, 0.25), 3.0);
         lastPinchDist = dist;
+        lastPinchCenter = center;
         draw();
       }
     }, { passive: false });
@@ -785,6 +948,7 @@
       draggingNodeId = null;
       isPanning = false;
       lastPinchDist = null;
+      lastPinchCenter = null;
     });
 
     // キーボードショートカット（PC用）
@@ -830,9 +994,8 @@
 
     document.getElementById('mapSelect').addEventListener('change', e => {
       appData.currentMapId = e.target.value;
-      camera = { x: 0, y: 0, zoom: 1 };
       selectNode(null);
-      draw();
+      fitToScreen();
     });
 
     document.getElementById('newMapBtn').addEventListener('click', () => {
@@ -846,9 +1009,9 @@
         ]
       };
       appData.currentMapId = id;
-      camera = { x: 0, y: 0, zoom: 1 };
       refreshMapSelect();
       selectNode(null);
+      fitToScreen();
       markDirty();
     });
 
@@ -864,11 +1027,13 @@
       appData.currentMapId = Object.keys(appData.maps)[0];
       refreshMapSelect();
       selectNode(null);
+      fitToScreen();
       markDirty();
     });
 
     // ボタンイベント類
     document.getElementById('addChildBtn').onclick = () => selectedNodeId && addChildNode(selectedNodeId);
+    document.getElementById('addSiblingBtn').onclick = () => selectedNodeId && addSiblingNode(selectedNodeId);
     document.getElementById('editNodeBtn').onclick = () => {
       const node = getCurrentMap().nodes.find(n => n.id === selectedNodeId);
       openEditModal(node);
@@ -876,10 +1041,7 @@
     document.getElementById('deleteNodeBtn').onclick = () => selectedNodeId && deleteNode(selectedNodeId);
     document.getElementById('cancelEditBtn').onclick = () => closeEditModal(false);
     document.getElementById('confirmEditBtn').onclick = () => closeEditModal(true);
-    document.getElementById('centerBtn').onclick = () => {
-      camera = { x: 0, y: 0, zoom: 1 };
-      draw();
-    };
+    document.getElementById('fitBtn').onclick = fitToScreen;
 
     // GitHub Gist API 通信処理
     async function loadFromGist() {
@@ -909,9 +1071,9 @@
             localStorage.setItem(STORAGE_KEY_BACKUP, JSON.stringify(appData));
             refreshMapSelect();
             selectNode(null);
+            fitToScreen();
             setStatus('同期完了', '#10b981');
           } else {
-            // 初回空Gistの場合は現在の初期データを保存
             await saveToGist();
           }
         }
@@ -1000,6 +1162,7 @@
       }
       refreshMapSelect();
       resize();
+      fitToScreen();
       if (getToken() && getGistId()) {
         loadFromGist();
       } else {
