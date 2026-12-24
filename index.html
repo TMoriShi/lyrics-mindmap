@@ -674,7 +674,7 @@
     <div class="color-row" id="boxColorPicker"></div>
   </div>
 
-  <div class="version-tag">202612242236修正</div>
+  <div class="version-tag">202612242240修正</div>
 
   <div class="hint">
     PC: ドラッグ移動 / ホイールズーム / ダブルクリック編集 / Tab子追加 / Enter兄弟追加
@@ -1649,29 +1649,6 @@
         });
       }
       container.appendChild(refrainGroup);
-
-      // 2) マインドマップ内の語句チップ
-      const nodePhrases = map.nodes
-        .map(n => (n.text || '').replace(/\n/g, ' ').trim())
-        .filter(t => t && t !== '新しいフレーズ' && t !== '（空白）');
-      if (nodePhrases.length > 0) {
-        const mapGroup = document.createElement('div');
-        mapGroup.className = 'lyrics-ref-group';
-        const mapLabel = document.createElement('span');
-        mapLabel.className = 'lyrics-ref-label';
-        mapLabel.textContent = 'マップ語句:';
-        mapGroup.appendChild(mapLabel);
-
-        nodePhrases.forEach(phrase => {
-          const chip = document.createElement('span');
-          chip.className = 'ref-chip';
-          chip.title = 'クリックでカーソル位置に挿入';
-          chip.textContent = phrase;
-          chip.onclick = () => insertTextAtCursor(textarea, phrase);
-          mapGroup.appendChild(chip);
-        });
-        container.appendChild(mapGroup);
-      }
     }
 
     function openLyricsDrawer(box) {
@@ -2049,49 +2026,76 @@
     document.getElementById('closeDrawerBtn').onclick = closeLyricsDrawer;
     document.getElementById('deleteDrawerBoxBtn').onclick = () => editingBox && deleteLyricsBox(editingBox.id);
 
+    function ensureKanjiParens(ta) {
+      if (!autoRubyEnabled) return;
+      const val = ta.value;
+      const cursorPos = ta.selectionEnd;
+
+      let out = '';
+      let newCursor = cursorPos;
+      let inParens = 0;
+      let inBrackets = 0;
+      let i = 0;
+      let firstInsertedInside = null;
+      let insertedCount = 0;
+
+      while (i < val.length) {
+        const ch = val[i];
+        if (ch === '\n') {
+          inParens = 0;
+          inBrackets = 0;
+          out += ch;
+          i++;
+          continue;
+        }
+        if (ch === '[') { inBrackets++; out += ch; i++; continue; }
+        if (ch === ']' && inBrackets > 0) { inBrackets--; out += ch; i++; continue; }
+        if (ch === '(' || ch === '（') { inParens++; out += ch; i++; continue; }
+        if ((ch === ')' || ch === '）') && inParens > 0) { inParens--; out += ch; i++; continue; }
+
+        if (inParens === 0 && inBrackets === 0 && /[一-龠々ヶ]/.test(ch)) {
+          let j = i;
+          while (j < val.length && /[一-龠々ヶ]/.test(val[j])) j++;
+          const kanjiRun = val.slice(i, j);
+          const nextCh = val[j] || '';
+          out += kanjiRun;
+          if (nextCh !== '(' && nextCh !== '（') {
+            out += '()';
+            insertedCount++;
+            if (j <= cursorPos) {
+              if (j === cursorPos && insertedCount === 1) {
+                firstInsertedInside = out.length - 1;
+              }
+              newCursor += 2;
+            }
+          }
+          i = j;
+          continue;
+        }
+
+        out += ch;
+        i++;
+      }
+
+      if (out !== val) {
+        ta.value = out;
+        const finalPos = (insertedCount === 1 && firstInsertedInside !== null) ? firstInsertedInside : newCursor;
+        ta.setSelectionRange(finalPos, finalPos);
+      }
+    }
+
     const lyricsTa = document.getElementById('lyricsTextInput');
     lyricsTa.addEventListener('compositionstart', () => { isLyricsComposing = true; });
-    lyricsTa.addEventListener('compositionend', e => {
+    lyricsTa.addEventListener('compositionend', () => {
       isLyricsComposing = false;
-      if (!autoRubyEnabled || !e.data || !/[一-龠々ヶ]/.test(e.data)) return;
-      const pos = lyricsTa.selectionEnd;
-      const val = lyricsTa.value;
-      if (isCursorInsideParens(val, pos)) return;
-
-      const committed = e.data;
-      const start = pos - committed.length;
-      if (start < 0 || val.slice(start, pos) !== committed) return;
-
-      const nextChar = val[pos] || '';
-      const alreadyHasParenAfter = nextChar === '(' || nextChar === '（';
-      let firstCursorOffset = null;
-      const transformed = committed.replace(/([一-龠々ヶ]+)(?![(（])/g, (m, kanji, offset, str) => {
-        const isAtEnd = offset + m.length === str.length;
-        if (isAtEnd && alreadyHasParenAfter) return m;
-        if (firstCursorOffset === null) {
-          firstCursorOffset = offset + kanji.length + 1;
-        }
-        return kanji + '()';
-      });
-
-      if (transformed !== committed) {
-        lyricsTa.value = val.slice(0, start) + transformed + val.slice(pos);
-        const newPos = firstCursorOffset !== null ? start + firstCursorOffset : start + transformed.length;
-        lyricsTa.setSelectionRange(newPos, newPos);
-        syncEditingBoxFromDrawer();
-      }
+      ensureKanjiParens(lyricsTa);
+      syncEditingBoxFromDrawer();
     });
 
     document.getElementById('lyricsTitleInput').addEventListener('input', syncEditingBoxFromDrawer);
     lyricsTa.addEventListener('input', e => {
-      if (autoRubyEnabled && !isLyricsComposing && e.inputType === 'insertFromPaste') {
-        const pos = lyricsTa.selectionEnd;
-        const val = lyricsTa.value;
-        const updated = val.replace(/([一-龠々ヶ]+)(?![(（])/g, '$1()');
-        if (updated !== val) {
-          lyricsTa.value = updated;
-          lyricsTa.setSelectionRange(pos, pos);
-        }
+      if (!isLyricsComposing && (!e.inputType || !e.inputType.startsWith('delete'))) {
+        ensureKanjiParens(lyricsTa);
       }
       syncEditingBoxFromDrawer();
     });
@@ -2110,6 +2114,10 @@
     document.getElementById('toggleAutoRubyBtn').onclick = () => {
       autoRubyEnabled = !autoRubyEnabled;
       document.getElementById('toggleAutoRubyBtn').classList.toggle('active-toggle', autoRubyEnabled);
+      if (autoRubyEnabled) {
+        ensureKanjiParens(lyricsTa);
+        syncEditingBoxFromDrawer();
+      }
     };
 
     const toggleCleanView = () => {
