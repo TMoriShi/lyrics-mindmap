@@ -471,6 +471,14 @@
       color: #fcd34d;
     }
 
+    .lyrics-gutter .mora-line.missing-ruby {
+      color: #ef4444;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.16);
+      border-radius: 4px;
+      padding-right: 3px;
+    }
+
     .lyrics-editor-wrap textarea {
       flex: 1;
       width: 100%;
@@ -674,7 +682,7 @@
     <div class="color-row" id="boxColorPicker"></div>
   </div>
 
-  <div class="version-tag">202612242240修正</div>
+  <div class="version-tag">202612242244修正</div>
 
   <div class="hint">
     PC: ドラッグ移動 / ホイールズーム / ダブルクリック編集 / Tab子追加 / Enter兄弟追加
@@ -853,9 +861,15 @@
       };
     }
 
-    // [] を含むセクション行判定
+    // [] / ［］ を含むセクション行判定
     function isSectionLine(line) {
-      return /\[[^\]]*\]/.test(line || '');
+      return /[\[［][^\]］]*[\]］]/.test(line || '');
+    }
+
+    // () の中身が未入力の行判定
+    function hasMissingFurigana(line) {
+      if (isSectionLine(line)) return false;
+      return /[(（]\s*[)）]/.test(line || '');
     }
 
     // 見やすいモード用：(ふりがな) や空の () を除去
@@ -1532,11 +1546,14 @@
 
       let totalMora = 0;
       let nonEmptyLines = 0;
+      let hasAnyMissingRuby = false;
       gutter.innerHTML = '';
       if (hideFuriganaMode) preview.innerHTML = '';
 
       lines.forEach(line => {
         const isSec = isSectionLine(line);
+        const missingRuby = hasMissingFurigana(line);
+        if (missingRuby) hasAnyMissingRuby = true;
         const morae = countMorae(line);
         totalMora += morae;
         if (line.trim() && !isSec) nonEmptyLines++;
@@ -1545,8 +1562,10 @@
         const isRef = trimmed && !isSec && (refrains.has(trimmed) || repeated.has(trimmed));
         div.className = 'mora-line'
           + (isSec ? ' is-section' : (morae > 0 ? ' has-mora' : ''))
-          + (isRef ? ' is-refrain' : '');
+          + (isRef ? ' is-refrain' : '')
+          + (missingRuby ? ' missing-ruby' : '');
         div.textContent = isSec ? '—' : (morae > 0 ? String(morae) : '·');
+        if (missingRuby) div.title = '() のふりがなが未入力です';
         gutter.appendChild(div);
 
         if (hideFuriganaMode) {
@@ -1558,7 +1577,10 @@
       });
 
       gutter.scrollTop = textarea.scrollTop;
-      summary.textContent = `${nonEmptyLines}行 / ${totalMora}音`;
+      summary.textContent = hasAnyMissingRuby
+        ? `${nonEmptyLines}行 / ${totalMora}音 (未入力あり)`
+        : `${nonEmptyLines}行 / ${totalMora}音`;
+      summary.style.color = hasAnyMissingRuby ? '#ef4444' : '#9ca3af';
     }
 
     function applyCleanViewMode() {
@@ -2048,8 +2070,8 @@
           i++;
           continue;
         }
-        if (ch === '[') { inBrackets++; out += ch; i++; continue; }
-        if (ch === ']' && inBrackets > 0) { inBrackets--; out += ch; i++; continue; }
+        if (ch === '[' || ch === '［') { inBrackets++; out += ch; i++; continue; }
+        if ((ch === ']' || ch === '］') && inBrackets > 0) { inBrackets--; out += ch; i++; continue; }
         if (ch === '(' || ch === '（') { inParens++; out += ch; i++; continue; }
         if ((ch === ')' || ch === '）') && inParens > 0) { inParens--; out += ch; i++; continue; }
 
