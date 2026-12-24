@@ -139,6 +139,47 @@
       font-weight: 500;
     }
 
+    #moraSearchInput {
+      width: 78px;
+      min-height: 38px;
+      padding: 6px 8px;
+      font-size: 13px;
+      background: #121418;
+      text-align: center;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .search-results-bar {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      left: 10px;
+      max-width: calc(100vw - 20px);
+      background: var(--panel-bg);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 15;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .search-results-bar.active {
+      display: flex;
+    }
+
+    .search-results-label {
+      font-size: 12px;
+      color: #fcd34d;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
     /* 下部ノード操作パネル（ノード選択時） */
     .bottom-bar {
       position: fixed;
@@ -635,6 +676,16 @@
         max-width: none;
         height: 48vh;
       }
+
+      .search-results-bar {
+        top: calc(114px + var(--safe-top));
+      }
+
+      #moraSearchInput {
+        width: 66px;
+        min-height: 40px;
+        font-size: 13px;
+      }
     }
   </style>
 </head>
@@ -653,6 +704,7 @@
 
     <div class="toolbar-group sync-group">
       <span id="status">未同期</span>
+      <input type="number" id="moraSearchInput" min="1" max="99" placeholder="音数検索" title="指定した音数のマインドマップ語句を検索">
       <button id="addLyricsBoxBtn" title="マップ内に歌詞ボックスを追加">＋歌詞</button>
       <button id="topCleanViewBtn" title="ふりがな非表示（見やすいモード）">👁</button>
       <button id="loadBtn" title="Gistから最新を取得">↓読込</button>
@@ -661,6 +713,9 @@
       <button id="settingsBtn" title="GitHub Gist設定">⚙️</button>
     </div>
   </div>
+
+  <!-- 音数検索結果バー -->
+  <div class="search-results-bar" id="searchResultsBar"></div>
 
   <!-- ノード選択時のフローティングメニュー -->
   <div class="bottom-bar" id="nodeMenu">
@@ -682,7 +737,7 @@
     <div class="color-row" id="boxColorPicker"></div>
   </div>
 
-  <div class="version-tag">202612242244修正</div>
+  <div class="version-tag">202612242246修正</div>
 
   <div class="hint">
     PC: ドラッグ移動 / ホイールズーム / ダブルクリック編集 / Tab子追加 / Enter兄弟追加
@@ -692,7 +747,8 @@
   <div class="modal-overlay" id="editModal">
     <div class="modal">
       <h3>フレーズ・キーワード編集</h3>
-      <textarea id="nodeTextInput" placeholder="歌詞のフレーズ、単語、連想イメージを入力..."></textarea>
+      <textarea id="nodeTextInput" placeholder="歌詞のフレーズ、単語、連想イメージを入力...&#10;例: 星空(ほしぞら)"></textarea>
+      <div id="nodeMoraHint" style="font-size:12px; color:#93c5fd; margin-top:6px;">音数: 0音</div>
       <div class="modal-actions">
         <button id="cancelEditBtn">キャンセル</button>
         <button id="confirmEditBtn" class="primary">決定</button>
@@ -723,10 +779,8 @@
       <button id="insertRubyBtn" title="選択文字にふりがな () を付ける">あ ()</button>
       <button id="toggleAutoRubyBtn" class="active-toggle" title="漢字変換時に () を自動挿入">自動()</button>
       <button id="toggleCleanViewBtn" title="()のふりがなを隠して見やすく表示">👁 見やすい</button>
-      <button id="addRefrainBtn" title="選択文字または現在行をリフレイン候補に登録">★ リフレイン</button>
       <span class="lyrics-summary" id="lyricsSummary">0行 / 0音</span>
     </div>
-    <div class="lyrics-ref-section" id="lyricsRefSection"></div>
     <div class="lyrics-editor-wrap">
       <div class="lyrics-gutter" id="lyricsGutter"></div>
       <textarea id="lyricsTextInput" placeholder="マインドマップを見ながら直接ここに歌詞を書けます&#10;例: [A]&#10;星空(ほしくず)を見(み)上げて"></textarea>
@@ -792,6 +846,8 @@
     let autoRubyEnabled = true;
     let hideFuriganaMode = false;
     let isLyricsComposing = false;
+    let isNodeComposing = false;
+    let moraSearchQuery = 0;
 
     const STORAGE_KEY_TOKEN = 'lyrics_map_gh_token';
     const STORAGE_KEY_GIST = 'lyrics_map_gist_id';
@@ -844,21 +900,29 @@
     function getNodeDimensions(node) {
       const fontSize = isMobile() ? 15 : 14;
       ctx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      const lines = (node.text || ' ').split('\n');
+      const rawText = node.text || ' ';
+      const displayText = hideFuriganaMode ? stripFurigana(rawText) : rawText;
+      const lines = displayText.split('\n');
       let maxW = 70;
       lines.forEach(line => {
         const w = ctx.measureText(line).width;
         if (w > maxW) maxW = w;
       });
+      const morae = getTextMorae(rawText);
       const paddingX = 26;
-      const paddingY = 18;
+      const paddingY = morae > 0 ? 26 : 18;
       const lineHeight = 22;
       return {
         w: maxW + paddingX,
-        h: Math.max(42, lines.length * lineHeight + paddingY),
+        h: Math.max(morae > 0 ? 50 : 42, lines.length * lineHeight + paddingY),
         lines,
-        lineHeight
+        lineHeight,
+        morae
       };
+    }
+
+    function getTextMorae(text) {
+      return (text || '').split('\n').reduce((sum, l) => sum + countMorae(l), 0);
     }
 
     // [] / ［］ を含むセクション行判定
@@ -1064,9 +1128,16 @@
         const ry = node.y - dim.h / 2;
         const radius = 12;
         const isSelected = node.id === selectedNodeId;
+        const isSearchActive = moraSearchQuery > 0;
+        const isSearchMatch = isSearchActive && dim.morae === moraSearchQuery;
 
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-        ctx.shadowBlur = isSelected ? 16 : 6;
+        ctx.save();
+        if (isSearchActive && !isSearchMatch) {
+          ctx.globalAlpha = 0.25;
+        }
+
+        ctx.shadowColor = isSearchMatch ? 'rgba(245, 158, 11, 0.55)' : 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = isSelected || isSearchMatch ? 16 : 6;
         ctx.shadowOffsetY = 3;
 
         // 背景ボックス
@@ -1078,8 +1149,8 @@
         ctx.shadowColor = 'transparent';
 
         // 枠線
-        ctx.lineWidth = isSelected ? 3.5 : 2;
-        ctx.strokeStyle = isSelected ? '#ffffff' : (node.color || '#3b82f6');
+        ctx.lineWidth = isSelected || isSearchMatch ? 3.5 : 2;
+        ctx.strokeStyle = isSelected ? '#ffffff' : (isSearchMatch ? '#f59e0b' : (node.color || '#3b82f6'));
         ctx.stroke();
 
         // テキスト
@@ -1091,11 +1162,24 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
+        const textCenterY = dim.morae > 0 ? node.y - 5 : node.y;
         const totalTextH = dim.lines.length * dim.lineHeight;
-        const startY = node.y - totalTextH / 2 + dim.lineHeight / 2;
+        const startY = textCenterY - totalTextH / 2 + dim.lineHeight / 2;
         dim.lines.forEach((line, idx) => {
           ctx.fillText(line, node.x, startY + idx * dim.lineHeight);
         });
+
+        // 音数バッジ
+        if (dim.morae > 0) {
+          const missing = hasMissingFurigana(node.text);
+          ctx.fillStyle = missing ? '#fca5a5' : (isSearchMatch ? '#fcd34d' : (node.parentId === null ? 'rgba(255,255,255,0.85)' : '#93c5fd'));
+          ctx.font = `600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`${dim.morae}音`, rx + dim.w - 8, ry + dim.h - 4);
+        }
+
+        ctx.restore();
       });
 
       // 歌詞ボックスの描画
@@ -1445,12 +1529,22 @@
 
     // 編集モーダル
     let editingNode = null;
+    function updateNodeMoraHint() {
+      const val = document.getElementById('nodeTextInput').value;
+      const morae = getTextMorae(val);
+      const missing = hasMissingFurigana(val);
+      const hint = document.getElementById('nodeMoraHint');
+      hint.textContent = missing ? `音数: ${morae}音 (ふりがな未入力あり)` : `音数: ${morae}音`;
+      hint.style.color = missing ? '#ef4444' : '#93c5fd';
+    }
+
     function openEditModal(node) {
       if (!node) return;
       editingNode = node;
       const modal = document.getElementById('editModal');
       const input = document.getElementById('nodeTextInput');
       input.value = node.text === '新しいフレーズ' ? '' : node.text;
+      updateNodeMoraHint();
       modal.classList.add('active');
       setTimeout(() => input.focus(), 60);
     }
@@ -1466,6 +1560,7 @@
         editingNode.x = safePos.x;
         editingNode.y = safePos.y;
         markDirty();
+        updateMoraSearch();
         draw();
       }
       editingNode = null;
@@ -1519,30 +1614,12 @@
       textarea.dispatchEvent(new Event('input'));
     }
 
-    function getRepeatedLinesInMap(map) {
-      const counts = new Map();
-      (map.lyricsBoxes || []).forEach(b => {
-        (b.text || '').split('\n').forEach(line => {
-          const trimmed = line.trim();
-          if (trimmed.length >= 2 && !isSectionLine(trimmed)) {
-            counts.set(trimmed, (counts.get(trimmed) || 0) + 1);
-          }
-        });
-      });
-      return [...counts.entries()]
-        .filter(([, c]) => c >= 2)
-        .map(([line]) => line);
-    }
-
     function updateLyricsGutterAndStats() {
       const textarea = document.getElementById('lyricsTextInput');
       const gutter = document.getElementById('lyricsGutter');
       const preview = document.getElementById('lyricsPreview');
       const summary = document.getElementById('lyricsSummary');
       const lines = textarea.value.split('\n');
-      const map = getCurrentMap();
-      const refrains = new Set(map.refrains || []);
-      const repeated = new Set(getRepeatedLinesInMap(map));
 
       let totalMora = 0;
       let nonEmptyLines = 0;
@@ -1558,11 +1635,8 @@
         totalMora += morae;
         if (line.trim() && !isSec) nonEmptyLines++;
         const div = document.createElement('div');
-        const trimmed = line.trim();
-        const isRef = trimmed && !isSec && (refrains.has(trimmed) || repeated.has(trimmed));
         div.className = 'mora-line'
           + (isSec ? ' is-section' : (morae > 0 ? ' has-mora' : ''))
-          + (isRef ? ' is-refrain' : '')
           + (missingRuby ? ' missing-ruby' : '');
         div.textContent = isSec ? '—' : (morae > 0 ? String(morae) : '·');
         if (missingRuby) div.title = '() のふりがなが未入力です';
@@ -1615,62 +1689,75 @@
       return depth > 0;
     }
 
-    function renderLyricsReferences() {
-      const container = document.getElementById('lyricsRefSection');
+    function focusNodeOnCanvas(node) {
+      if (!node) return;
+      selectNode(node.id);
+      camera.x = -node.x * camera.zoom;
+      camera.y = -node.y * camera.zoom;
+      draw();
+    }
+
+    function updateMoraSearch() {
+      const input = document.getElementById('moraSearchInput');
+      const bar = document.getElementById('searchResultsBar');
+      const val = parseInt(input.value, 10);
+      moraSearchQuery = (!isNaN(val) && val > 0) ? val : 0;
+
+      if (!moraSearchQuery) {
+        bar.classList.remove('active');
+        bar.innerHTML = '';
+        draw();
+        return;
+      }
+
       const map = getCurrentMap();
-      const textarea = document.getElementById('lyricsTextInput');
-      container.innerHTML = '';
+      const matches = map.nodes.filter(n => getTextMorae(n.text) === moraSearchQuery);
+      bar.innerHTML = '';
+      bar.classList.add('active');
 
-      // 1) リフレイン候補（手動ピン留め + 自動検出）
-      const pinned = map.refrains || [];
-      const autoRepeats = getRepeatedLinesInMap(map).filter(l => !pinned.includes(l));
+      const label = document.createElement('span');
+      label.className = 'search-results-label';
+      label.textContent = `${moraSearchQuery}音の語句 (${matches.length}件):`;
+      bar.appendChild(label);
 
-      const refrainGroup = document.createElement('div');
-      refrainGroup.className = 'lyrics-ref-group';
-      const refLabel = document.createElement('span');
-      refLabel.className = 'lyrics-ref-label';
-      refLabel.textContent = 'リフレイン:';
-      refrainGroup.appendChild(refLabel);
-
-      if (pinned.length === 0 && autoRepeats.length === 0) {
+      if (matches.length === 0) {
         const empty = document.createElement('span');
-        empty.style.fontSize = '11px';
-        empty.style.color = '#6b7280';
-        empty.textContent = '未登録（選択して★登録、または2回以上書いた行を自動表示）';
-        refrainGroup.appendChild(empty);
+        empty.style.fontSize = '12px';
+        empty.style.color = '#9ca3af';
+        empty.textContent = '該当なし';
+        bar.appendChild(empty);
       } else {
-        pinned.forEach((phrase, idx) => {
+        matches.forEach(node => {
           const chip = document.createElement('span');
-          chip.className = 'ref-chip refrain';
-          chip.title = 'クリックでカーソル位置に挿入';
-          chip.textContent = '★ ' + phrase;
-          chip.onclick = () => insertTextAtCursor(textarea, phrase);
-
-          const del = document.createElement('span');
-          del.className = 'chip-del';
-          del.textContent = '×';
-          del.title = '候補から削除';
-          del.onclick = e => {
-            e.stopPropagation();
-            map.refrains.splice(idx, 1);
-            markDirty();
-            renderLyricsReferences();
-            updateLyricsGutterAndStats();
+          chip.className = 'ref-chip';
+          const text = hideFuriganaMode ? stripFurigana(node.text) : node.text;
+          chip.textContent = text.replace(/\n/g, ' ');
+          chip.title = document.getElementById('lyricsDrawer').classList.contains('active')
+            ? 'クリックで歌詞に挿入・ノードを表示'
+            : 'クリックでノードへ移動';
+          chip.onclick = () => {
+            focusNodeOnCanvas(node);
+            if (document.getElementById('lyricsDrawer').classList.contains('active') && !hideFuriganaMode) {
+              insertTextAtCursor(document.getElementById('lyricsTextInput'), text.replace(/\n/g, ' '));
+            }
           };
-          chip.appendChild(del);
-          refrainGroup.appendChild(chip);
-        });
-
-        autoRepeats.forEach(phrase => {
-          const chip = document.createElement('span');
-          chip.className = 'ref-chip auto-repeat';
-          chip.title = '2回以上登場した行（クリックで挿入）';
-          chip.textContent = '↻ ' + phrase;
-          chip.onclick = () => insertTextAtCursor(textarea, phrase);
-          refrainGroup.appendChild(chip);
+          bar.appendChild(chip);
         });
       }
-      container.appendChild(refrainGroup);
+
+      const clearBtn = document.createElement('button');
+      clearBtn.textContent = '×';
+      clearBtn.title = '検索をクリア';
+      clearBtn.style.minHeight = '24px';
+      clearBtn.style.padding = '2px 8px';
+      clearBtn.style.fontSize = '12px';
+      clearBtn.style.marginLeft = 'auto';
+      clearBtn.onclick = () => {
+        input.value = '';
+        updateMoraSearch();
+      };
+      bar.appendChild(clearBtn);
+      draw();
     }
 
     function openLyricsDrawer(box) {
@@ -1680,7 +1767,6 @@
       document.getElementById('lyricsTitleInput').value = box.title || '';
       document.getElementById('lyricsTextInput').value = box.text || '';
       document.getElementById('lyricsDrawer').classList.add('active');
-      renderLyricsReferences();
       updateLyricsGutterAndStats();
       setTimeout(() => document.getElementById('lyricsTextInput').focus(), 60);
     }
@@ -1705,7 +1791,6 @@
       editingBox.x = safePos.x;
       editingBox.y = safePos.y;
       updateLyricsGutterAndStats();
-      renderLyricsReferences();
       markDirty();
       draw();
     }
@@ -2161,29 +2246,21 @@
       }
     };
 
-    document.getElementById('addRefrainBtn').onclick = () => {
-      const ta = document.getElementById('lyricsTextInput');
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      let target = ta.value.slice(start, end).trim();
-      if (!target) {
-        const before = ta.value.slice(0, start);
-        const lineStart = before.lastIndexOf('\n') + 1;
-        const after = ta.value.slice(start);
-        const lineEndOffset = after.indexOf('\n');
-        const lineEnd = lineEndOffset === -1 ? ta.value.length : start + lineEndOffset;
-        target = ta.value.slice(lineStart, lineEnd).trim();
+    const nodeTa = document.getElementById('nodeTextInput');
+    nodeTa.addEventListener('compositionstart', () => { isNodeComposing = true; });
+    nodeTa.addEventListener('compositionend', () => {
+      isNodeComposing = false;
+      ensureKanjiParens(nodeTa);
+      updateNodeMoraHint();
+    });
+    nodeTa.addEventListener('input', e => {
+      if (!isNodeComposing && (!e.inputType || !e.inputType.startsWith('delete'))) {
+        ensureKanjiParens(nodeTa);
       }
-      if (!target) return;
-      const map = getCurrentMap();
-      if (!map.refrains) map.refrains = [];
-      if (!map.refrains.includes(target)) {
-        map.refrains.push(target);
-        markDirty();
-        renderLyricsReferences();
-        updateLyricsGutterAndStats();
-      }
-    };
+      updateNodeMoraHint();
+    });
+
+    document.getElementById('moraSearchInput').addEventListener('input', updateMoraSearch);
     document.getElementById('fitBtn').onclick = fitToScreen;
 
     // GitHub Gist API 通信処理
