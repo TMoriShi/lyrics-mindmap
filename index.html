@@ -369,6 +369,7 @@
 
     <div class="toolbar-group sync-group">
       <span id="status">未同期</span>
+      <button id="addLyricsBoxBtn" title="マップ内に歌詞ボックスを追加">＋歌詞</button>
       <button id="loadBtn" title="Gistから最新を取得">↓読込</button>
       <button id="saveBtn" class="primary" title="Gistへ保存">↑保存</button>
       <button id="fitBtn" title="全体が画面に収まるよう表示">⛶</button>
@@ -387,7 +388,16 @@
     <div class="color-row" id="colorPicker"></div>
   </div>
 
-  <div class="version-tag">202612242213修正</div>
+  <!-- 歌詞ボックス選択時のフローティングメニュー -->
+  <div class="bottom-bar" id="boxMenu">
+    <div class="node-actions-row">
+      <button id="editBoxBtn" class="primary">✎歌詞を編集</button>
+      <button id="deleteBoxBtn" class="danger">削除</button>
+    </div>
+    <div class="color-row" id="boxColorPicker"></div>
+  </div>
+
+  <div class="version-tag">202612242224修正</div>
 
   <div class="hint">
     PC: ドラッグ移動 / ホイールズーム / ダブルクリック編集 / Tab子追加 / Enter兄弟追加
@@ -413,6 +423,21 @@
       <div class="modal-actions">
         <button id="cancelRenameBtn">キャンセル</button>
         <button id="confirmRenameBtn" class="primary">変更</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 歌詞ボックス編集モーダル -->
+  <div class="modal-overlay" id="lyricsModal">
+    <div class="modal">
+      <h3>歌詞ボックス編集</h3>
+      <label>セクション名・タイトル（例: Aメロ / サビ / 歌詞メモ）</label>
+      <input type="text" id="lyricsTitleInput" placeholder="例: サビ / 歌詞メモ">
+      <label>歌詞</label>
+      <textarea id="lyricsTextInput" style="height: 220px;" placeholder="ここに歌詞を書き込んでください..."></textarea>
+      <div class="modal-actions">
+        <button id="cancelLyricsBtn">キャンセル</button>
+        <button id="confirmLyricsBtn" class="primary">決定</button>
       </div>
     </div>
   </div>
@@ -458,7 +483,9 @@
     // カメラ・操作状態
     let camera = { x: 0, y: 0, zoom: 1 };
     let selectedNodeId = null;
+    let selectedBoxId = null;
     let draggingNodeId = null;
+    let draggingBoxId = null;
     let isPanning = false;
     let dragStart = { x: 0, y: 0 };
     let nodeDragOffset = { x: 0, y: 0 };
@@ -535,10 +562,64 @@
       };
     }
 
+    // テキスト折り返し（日本語・英語両対応）
+    function wrapTextLines(text, maxWidth) {
+      const rawLines = (text || '').split('\n');
+      const result = [];
+      rawLines.forEach(raw => {
+        if (raw === '') {
+          result.push('');
+          return;
+        }
+        let current = '';
+        for (const ch of raw) {
+          const test = current + ch;
+          if (ctx.measureText(test).width > maxWidth && current !== '') {
+            result.push(current);
+            current = ch;
+          } else {
+            current = test;
+          }
+        }
+        if (current !== '') result.push(current);
+      });
+      return result;
+    }
+
+    // 歌詞ボックスの描画サイズ計算
+    function getLyricsBoxDimensions(box) {
+      const fontSize = isMobile() ? 14 : 13;
+      const lineHeight = 22;
+      const headerH = 34;
+      const padX = 16;
+      const padBottom = 16;
+      const maxInnerW = 320;
+
+      ctx.font = `bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      const titleW = ctx.measureText('♪ ' + (box.title || '歌詞メモ')).width;
+
+      ctx.font = `400 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      const hasText = box.text && box.text.trim().length > 0;
+      const lines = hasText
+        ? wrapTextLines(box.text, maxInnerW)
+        : ['ダブルクリックで歌詞を入力...'];
+
+      let maxLineW = titleW;
+      lines.forEach(line => {
+        const lw = ctx.measureText(line).width;
+        if (lw > maxLineW) maxLineW = lw;
+      });
+
+      const w = Math.max(220, Math.min(maxInnerW + padX * 2, maxLineW + padX * 2));
+      const h = Math.max(110, headerH + 10 + lines.length * lineHeight + padBottom);
+      return { w, h, lines, lineHeight, headerH, padX, fontSize, hasText };
+    }
+
     // 全体が画面に収まるようにカメラをフィットさせる
     function fitToScreen() {
       const map = getCurrentMap();
-      if (!map || map.nodes.length === 0) {
+      const boxes = map ? (map.lyricsBoxes || []) : [];
+      if (!map || (map.nodes.length === 0 && boxes.length === 0)) {
         camera = { x: 0, y: 0, zoom: 1 };
         draw();
         return;
@@ -551,6 +632,13 @@
         maxX = Math.max(maxX, n.x + dim.w / 2);
         minY = Math.min(minY, n.y - dim.h / 2);
         maxY = Math.max(maxY, n.y + dim.h / 2);
+      });
+      boxes.forEach(b => {
+        const dim = getLyricsBoxDimensions(b);
+        minX = Math.min(minX, b.x - dim.w / 2);
+        maxX = Math.max(maxX, b.x + dim.w / 2);
+        minY = Math.min(minY, b.y - dim.h / 2);
+        maxY = Math.max(maxY, b.y + dim.h / 2);
       });
 
       const contentW = Math.max(maxX - minX, 120);
@@ -664,6 +752,68 @@
         });
       });
 
+      // 歌詞ボックスの描画
+      (map.lyricsBoxes || []).forEach(box => {
+        const dim = getLyricsBoxDimensions(box);
+        const rx = box.x - dim.w / 2;
+        const ry = box.y - dim.h / 2;
+        const radius = 12;
+        const isSelected = box.id === selectedBoxId;
+        const accent = box.color || '#10b981';
+
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = isSelected ? 18 : 8;
+        ctx.shadowOffsetY = 4;
+
+        // 本体背景
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, dim.w, dim.h, radius);
+        ctx.fillStyle = '#151922';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+
+        // ヘッダー背景（上角丸のみクリップ）
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, dim.w, dim.h, radius);
+        ctx.clip();
+        ctx.fillStyle = accent;
+        ctx.globalAlpha = 0.22;
+        ctx.fillRect(rx, ry, dim.w, dim.headerH);
+        ctx.globalAlpha = 1.0;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry + dim.headerH);
+        ctx.lineTo(rx + dim.w, ry + dim.headerH);
+        ctx.stroke();
+        ctx.restore();
+
+        // 外枠
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, dim.w, dim.h, radius);
+        ctx.lineWidth = isSelected ? 3 : 1.8;
+        ctx.strokeStyle = isSelected ? '#ffffff' : accent;
+        ctx.stroke();
+
+        // タイトル
+        ctx.fillStyle = '#f3f4f6';
+        ctx.font = `bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('♪ ' + (box.title || '歌詞メモ'), rx + dim.padX, ry + dim.headerH / 2);
+
+        // 歌詞本文
+        ctx.fillStyle = dim.hasText ? '#e6edf3' : '#6b7280';
+        ctx.font = `400 ${dim.fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        const textStartY = ry + dim.headerH + 10;
+        dim.lines.forEach((line, idx) => {
+          ctx.fillText(line, rx + dim.padX, textStartY + idx * dim.lineHeight);
+        });
+      });
+
       ctx.restore();
     }
 
@@ -680,7 +830,20 @@
           wy >= n.y - dim.h / 2 - pad &&
           wy <= n.y + dim.h / 2 + pad
         ) {
-          return n;
+          return { type: 'node', item: n };
+        }
+      }
+      const boxes = map.lyricsBoxes || [];
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i];
+        const dim = getLyricsBoxDimensions(b);
+        if (
+          wx >= b.x - dim.w / 2 - pad &&
+          wx <= b.x + dim.w / 2 + pad &&
+          wy >= b.y - dim.h / 2 - pad &&
+          wy <= b.y + dim.h / 2 + pad
+        ) {
+          return { type: 'box', item: b };
         }
       }
       return null;
@@ -689,6 +852,10 @@
     // 選択状態の更新と下部メニュー制御
     function selectNode(id) {
       selectedNodeId = id;
+      if (id) {
+        selectedBoxId = null;
+        document.getElementById('boxMenu').classList.remove('active');
+      }
       const menu = document.getElementById('nodeMenu');
       if (id) {
         menu.classList.add('active');
@@ -697,37 +864,68 @@
         const isRoot = node && node.parentId === null;
         document.getElementById('deleteNodeBtn').style.display = isRoot ? 'none' : 'inline-flex';
         document.getElementById('addSiblingBtn').style.display = isRoot ? 'none' : 'inline-flex';
-        updateColorPickerUI(node ? node.color : COLORS[0]);
+        updateColorPickerUI('#colorPicker', node ? node.color : COLORS[0]);
       } else {
         menu.classList.remove('active');
       }
       draw();
     }
 
-    // カラーピッカーUI生成
-    function initColorPicker() {
-      const container = document.getElementById('colorPicker');
+    function selectBox(id) {
+      selectedBoxId = id;
+      if (id) {
+        selectedNodeId = null;
+        document.getElementById('nodeMenu').classList.remove('active');
+      }
+      const menu = document.getElementById('boxMenu');
+      if (id) {
+        menu.classList.add('active');
+        const box = (getCurrentMap().lyricsBoxes || []).find(b => b.id === id);
+        updateColorPickerUI('#boxColorPicker', box ? (box.color || '#10b981') : '#10b981');
+      } else {
+        menu.classList.remove('active');
+      }
+      draw();
+    }
+
+    // カラーピッカーUI生成（ノード・歌詞ボックス共通）
+    function renderColorPicker(containerId, onSelect) {
+      const container = document.getElementById(containerId);
       container.innerHTML = '';
       COLORS.forEach(c => {
         const btn = document.createElement('button');
         btn.className = 'color-dot';
         btn.style.backgroundColor = c;
-        btn.onclick = () => {
-          if (!selectedNodeId) return;
-          const node = getCurrentMap().nodes.find(n => n.id === selectedNodeId);
-          if (node) {
-            node.color = c;
-            updateColorPickerUI(c);
-            markDirty();
-            draw();
-          }
-        };
+        btn.onclick = () => onSelect(c);
         container.appendChild(btn);
       });
     }
 
-    function updateColorPickerUI(activeColor) {
-      document.querySelectorAll('.color-dot').forEach(dot => {
+    function initColorPicker() {
+      renderColorPicker('colorPicker', c => {
+        if (!selectedNodeId) return;
+        const node = getCurrentMap().nodes.find(n => n.id === selectedNodeId);
+        if (node) {
+          node.color = c;
+          updateColorPickerUI('#colorPicker', c);
+          markDirty();
+          draw();
+        }
+      });
+      renderColorPicker('boxColorPicker', c => {
+        if (!selectedBoxId) return;
+        const box = (getCurrentMap().lyricsBoxes || []).find(b => b.id === selectedBoxId);
+        if (box) {
+          box.color = c;
+          updateColorPickerUI('#boxColorPicker', c);
+          markDirty();
+          draw();
+        }
+      });
+    }
+
+    function updateColorPickerUI(containerSelector, activeColor) {
+      document.querySelectorAll(`${containerSelector} .color-dot`).forEach(dot => {
         dot.classList.toggle('selected', rgbToHex(dot.style.backgroundColor) === activeColor.toLowerCase());
       });
     }
@@ -749,14 +947,24 @@
       );
     }
 
-    // 指定したノードが他のノードと重ならない最も近い位置を探索
+    // 指定した矩形が他のノード・歌詞ボックスと重ならない最も近い位置を探索
     function findNonOverlappingPosition(targetX, targetY, w, h, excludeId, nodes, gap = NODE_GAP) {
-      const others = nodes
-        .filter(n => n.id !== excludeId)
-        .map(n => {
-          const dim = getNodeDimensions(n);
-          return { x: n.x, y: n.y, w: dim.w, h: dim.h };
-        });
+      const map = getCurrentMap();
+      const boxes = map ? (map.lyricsBoxes || []) : [];
+      const others = [
+        ...nodes
+          .filter(n => n.id !== excludeId)
+          .map(n => {
+            const dim = getNodeDimensions(n);
+            return { x: n.x, y: n.y, w: dim.w, h: dim.h };
+          }),
+        ...boxes
+          .filter(b => b.id !== excludeId)
+          .map(b => {
+            const dim = getLyricsBoxDimensions(b);
+            return { x: b.x, y: b.y, w: dim.w, h: dim.h };
+          })
+      ];
 
       const hasOverlap = (x, y) => others.some(o => boxesOverlap(x, y, w, h, o.x, o.y, o.w, o.h, gap));
 
@@ -907,33 +1115,100 @@
       modal.classList.remove('active');
     }
 
+    // 歌詞ボックス追加・編集・削除
+    function addLyricsBox() {
+      const map = getCurrentMap();
+      if (!map.lyricsBoxes) map.lyricsBoxes = [];
+      const center = screenToWorld(window.innerWidth / 2, window.innerHeight / 2);
+      const newBox = {
+        id: 'lb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title: '歌詞メモ',
+        text: '',
+        x: center.x + 120,
+        y: center.y,
+        color: '#10b981'
+      };
+      const dim = getLyricsBoxDimensions(newBox);
+      const safePos = findNonOverlappingPosition(newBox.x, newBox.y, dim.w, dim.h, newBox.id, map.nodes);
+      newBox.x = safePos.x;
+      newBox.y = safePos.y;
+      map.lyricsBoxes.push(newBox);
+      selectBox(newBox.id);
+      markDirty();
+      openLyricsModal(newBox);
+    }
+
+    function deleteLyricsBox(boxId) {
+      const map = getCurrentMap();
+      if (!map.lyricsBoxes) return;
+      map.lyricsBoxes = map.lyricsBoxes.filter(b => b.id !== boxId);
+      selectBox(null);
+      markDirty();
+    }
+
+    let editingBox = null;
+    function openLyricsModal(box) {
+      if (!box) return;
+      editingBox = box;
+      document.getElementById('lyricsTitleInput').value = box.title || '';
+      document.getElementById('lyricsTextInput').value = box.text || '';
+      document.getElementById('lyricsModal').classList.add('active');
+      setTimeout(() => document.getElementById('lyricsTextInput').focus(), 60);
+    }
+
+    function closeLyricsModal(save) {
+      const modal = document.getElementById('lyricsModal');
+      if (save && editingBox) {
+        const title = document.getElementById('lyricsTitleInput').value.trim();
+        const text = document.getElementById('lyricsTextInput').value;
+        editingBox.title = title || '歌詞メモ';
+        editingBox.text = text;
+        const map = getCurrentMap();
+        const dim = getLyricsBoxDimensions(editingBox);
+        const safePos = findNonOverlappingPosition(editingBox.x, editingBox.y, dim.w, dim.h, editingBox.id, map.nodes);
+        editingBox.x = safePos.x;
+        editingBox.y = safePos.y;
+        markDirty();
+        draw();
+      }
+      editingBox = null;
+      modal.classList.remove('active');
+    }
+
     // マウス操作
     canvas.addEventListener('mousedown', e => {
       const pos = screenToWorld(e.clientX, e.clientY);
       const hit = hitTest(pos.x, pos.y);
-      if (hit) {
-        selectNode(hit.id);
-        draggingNodeId = hit.id;
-        nodeDragOffset = { x: pos.x - hit.x, y: pos.y - hit.y };
+      if (hit && hit.type === 'node') {
+        selectNode(hit.item.id);
+        draggingNodeId = hit.item.id;
+        nodeDragOffset = { x: pos.x - hit.item.x, y: pos.y - hit.item.y };
+      } else if (hit && hit.type === 'box') {
+        selectBox(hit.item.id);
+        draggingBoxId = hit.item.id;
+        nodeDragOffset = { x: pos.x - hit.item.x, y: pos.y - hit.item.y };
       } else {
         selectNode(null);
+        selectBox(null);
         isPanning = true;
         dragStart = { x: e.clientX - camera.x, y: e.clientY - camera.y };
       }
     });
 
     window.addEventListener('mousemove', e => {
-      if (draggingNodeId) {
+      if (draggingNodeId || draggingBoxId) {
         const pos = screenToWorld(e.clientX, e.clientY);
         const map = getCurrentMap();
-        const node = map.nodes.find(n => n.id === draggingNodeId);
-        if (node) {
+        const target = draggingNodeId
+          ? map.nodes.find(n => n.id === draggingNodeId)
+          : (map.lyricsBoxes || []).find(b => b.id === draggingBoxId);
+        if (target) {
           const desiredX = pos.x - nodeDragOffset.x;
           const desiredY = pos.y - nodeDragOffset.y;
-          const dim = getNodeDimensions(node);
-          const safePos = findNonOverlappingPosition(desiredX, desiredY, dim.w, dim.h, node.id, map.nodes);
-          node.x = safePos.x;
-          node.y = safePos.y;
+          const dim = draggingNodeId ? getNodeDimensions(target) : getLyricsBoxDimensions(target);
+          const safePos = findNonOverlappingPosition(desiredX, desiredY, dim.w, dim.h, target.id, map.nodes);
+          target.x = safePos.x;
+          target.y = safePos.y;
           markDirty();
           draw();
         }
@@ -946,14 +1221,17 @@
 
     window.addEventListener('mouseup', () => {
       draggingNodeId = null;
+      draggingBoxId = null;
       isPanning = false;
     });
 
     canvas.addEventListener('dblclick', e => {
       const pos = screenToWorld(e.clientX, e.clientY);
       const hit = hitTest(pos.x, pos.y);
-      if (hit) {
-        openEditModal(hit);
+      if (hit && hit.type === 'node') {
+        openEditModal(hit.item);
+      } else if (hit && hit.type === 'box') {
+        openLyricsModal(hit.item);
       } else {
         const map = getCurrentMap();
         const root = map.nodes.find(n => n.parentId === null) || map.nodes[0];
@@ -992,23 +1270,30 @@
         const hit = hitTest(pos.x, pos.y);
 
         if (now - lastTapTime < 300 && hit) {
-          openEditModal(hit);
+          if (hit.type === 'node') openEditModal(hit.item);
+          else if (hit.type === 'box') openLyricsModal(hit.item);
           lastTapTime = 0;
           return;
         }
         lastTapTime = now;
 
-        if (hit) {
-          selectNode(hit.id);
-          draggingNodeId = hit.id;
-          nodeDragOffset = { x: pos.x - hit.x, y: pos.y - hit.y };
+        if (hit && hit.type === 'node') {
+          selectNode(hit.item.id);
+          draggingNodeId = hit.item.id;
+          nodeDragOffset = { x: pos.x - hit.item.x, y: pos.y - hit.item.y };
+        } else if (hit && hit.type === 'box') {
+          selectBox(hit.item.id);
+          draggingBoxId = hit.item.id;
+          nodeDragOffset = { x: pos.x - hit.item.x, y: pos.y - hit.item.y };
         } else {
           selectNode(null);
+          selectBox(null);
           isPanning = true;
           dragStart = { x: t.clientX - camera.x, y: t.clientY - camera.y };
         }
       } else if (e.touches.length === 2) {
         draggingNodeId = null;
+        draggingBoxId = null;
         isPanning = false;
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
@@ -1024,17 +1309,19 @@
       e.preventDefault();
       if (e.touches.length === 1) {
         const t = e.touches[0];
-        if (draggingNodeId) {
+        if (draggingNodeId || draggingBoxId) {
           const pos = screenToWorld(t.clientX, t.clientY);
           const map = getCurrentMap();
-          const node = map.nodes.find(n => n.id === draggingNodeId);
-          if (node) {
+          const target = draggingNodeId
+            ? map.nodes.find(n => n.id === draggingNodeId)
+            : (map.lyricsBoxes || []).find(b => b.id === draggingBoxId);
+          if (target) {
             const desiredX = pos.x - nodeDragOffset.x;
             const desiredY = pos.y - nodeDragOffset.y;
-            const dim = getNodeDimensions(node);
-            const safePos = findNonOverlappingPosition(desiredX, desiredY, dim.w, dim.h, node.id, map.nodes);
-            node.x = safePos.x;
-            node.y = safePos.y;
+            const dim = draggingNodeId ? getNodeDimensions(target) : getLyricsBoxDimensions(target);
+            const safePos = findNonOverlappingPosition(desiredX, desiredY, dim.w, dim.h, target.id, map.nodes);
+            target.x = safePos.x;
+            target.y = safePos.y;
             markDirty();
             draw();
           }
@@ -1068,6 +1355,7 @@
 
     canvas.addEventListener('touchend', () => {
       draggingNodeId = null;
+      draggingBoxId = null;
       isPanning = false;
       lastPinchDist = null;
       lastPinchCenter = null;
@@ -1079,12 +1367,26 @@
         if (e.key === 'Escape') {
           closeEditModal(false);
           closeRenameModal(false);
+          closeLyricsModal(false);
           document.getElementById('settingsModal').classList.remove('active');
         } else if (e.key === 'Enter' && document.getElementById('renameModal').classList.contains('active')) {
           e.preventDefault();
           closeRenameModal(true);
         } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.getElementById('editModal').classList.contains('active')) {
           closeEditModal(true);
+        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.getElementById('lyricsModal').classList.contains('active')) {
+          closeLyricsModal(true);
+        }
+        return;
+      }
+
+      if (selectedBoxId) {
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          deleteLyricsBox(selectedBoxId);
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          const box = (getCurrentMap().lyricsBoxes || []).find(b => b.id === selectedBoxId);
+          openLyricsModal(box);
         }
         return;
       }
@@ -1195,6 +1497,14 @@
     document.getElementById('deleteNodeBtn').onclick = () => selectedNodeId && deleteNode(selectedNodeId);
     document.getElementById('cancelEditBtn').onclick = () => closeEditModal(false);
     document.getElementById('confirmEditBtn').onclick = () => closeEditModal(true);
+    document.getElementById('addLyricsBoxBtn').onclick = addLyricsBox;
+    document.getElementById('editBoxBtn').onclick = () => {
+      const box = (getCurrentMap().lyricsBoxes || []).find(b => b.id === selectedBoxId);
+      openLyricsModal(box);
+    };
+    document.getElementById('deleteBoxBtn').onclick = () => selectedBoxId && deleteLyricsBox(selectedBoxId);
+    document.getElementById('cancelLyricsBtn').onclick = () => closeLyricsModal(false);
+    document.getElementById('confirmLyricsBtn').onclick = () => closeLyricsModal(true);
     document.getElementById('fitBtn').onclick = fitToScreen;
 
     // GitHub Gist API 通信処理
