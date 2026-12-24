@@ -291,6 +291,223 @@
       z-index: 5;
     }
 
+    /* 非モーダル歌詞エディタドック（マインドマップを見ながら直接入力） */
+    .lyrics-drawer {
+      position: fixed;
+      top: calc(64px + var(--safe-top));
+      right: 12px;
+      bottom: calc(16px + var(--safe-bottom));
+      width: 380px;
+      max-width: calc(100vw - 24px);
+      background: rgba(22, 26, 34, 0.96);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lyrics-drawer.active {
+      display: flex;
+    }
+
+    .lyrics-drawer-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-color);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .lyrics-drawer-header input {
+      flex: 1;
+      min-width: 0;
+      min-height: 34px;
+      padding: 6px 10px;
+      font-size: 15px;
+      font-weight: 700;
+      background: #121418;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .lyrics-drawer-header button {
+      min-height: 34px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    .lyrics-tools-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+    }
+
+    .lyrics-tools-bar button {
+      min-height: 30px;
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+
+    .lyrics-summary {
+      margin-left: auto;
+      font-size: 11px;
+      color: #9ca3af;
+      white-space: nowrap;
+    }
+
+    .lyrics-ref-section {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-color);
+      background: rgba(18, 20, 24, 0.65);
+      max-height: 128px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .lyrics-ref-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .lyrics-ref-label {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-right: 2px;
+      white-space: nowrap;
+    }
+
+    .ref-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #232936;
+      border: 1px solid #384152;
+      color: #e6edf3;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 12px;
+      min-height: 24px;
+      cursor: pointer;
+    }
+
+    .ref-chip:hover {
+      background: #2e3748;
+      border-color: var(--accent-color);
+    }
+
+    .ref-chip.refrain {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fcd34d;
+    }
+
+    .ref-chip.auto-repeat {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+    }
+
+    .ref-chip .chip-del {
+      font-size: 11px;
+      opacity: 0.7;
+      margin-left: 2px;
+      padding: 0 2px;
+    }
+
+    .ref-chip .chip-del:hover {
+      opacity: 1;
+      color: #fca5a5;
+    }
+
+    .lyrics-editor-wrap {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      background: #121418;
+      position: relative;
+    }
+
+    .lyrics-gutter {
+      width: 44px;
+      padding: 12px 6px 12px 4px;
+      background: #161920;
+      border-right: 1px solid var(--border-color);
+      font-size: 12px;
+      line-height: 1.65;
+      color: #6b7280;
+      text-align: right;
+      overflow: hidden;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lyrics-gutter .mora-line {
+      height: 26.4px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .lyrics-gutter .mora-line.has-mora {
+      color: #93c5fd;
+      font-weight: 600;
+    }
+
+    .lyrics-gutter .mora-line.is-refrain {
+      color: #fcd34d;
+    }
+
+    .lyrics-editor-wrap textarea {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      color: #f3f4f6;
+      border: none;
+      border-radius: 0;
+      padding: 12px;
+      font-size: 16px;
+      line-height: 26.4px;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+      user-select: text;
+      -webkit-user-select: text;
+      overflow-y: auto;
+      white-space: pre;
+    }
+
+    .lyrics-drawer-footer {
+      padding: 6px 12px;
+      border-top: 1px solid var(--border-color);
+      font-size: 11px;
+      color: #9ca3af;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+      bottom: calc(12px + var(--safe-bottom));
+      left: 12px;
+      font-size: 11px;
+      color: #6b7280;
+      pointer-events: none;
+      z-index: 5;
+    }
+
     /* スマホ・タブレット向けレスポンシブ調整 */
     @media (max-width: 768px) {
       .hint { display: none; }
@@ -351,6 +568,16 @@
         align-items: flex-start;
         padding-top: calc(24px + var(--safe-top));
       }
+
+      .lyrics-drawer {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        bottom: calc(8px + var(--safe-bottom));
+        width: auto;
+        max-width: none;
+        height: 48vh;
+      }
     }
   </style>
 </head>
@@ -397,7 +624,7 @@
     <div class="color-row" id="boxColorPicker"></div>
   </div>
 
-  <div class="version-tag">202612242224修正</div>
+  <div class="version-tag">202612242230修正</div>
 
   <div class="hint">
     PC: ドラッグ移動 / ホイールズーム / ダブルクリック編集 / Tab子追加 / Enter兄弟追加
@@ -427,18 +654,26 @@
     </div>
   </div>
 
-  <!-- 歌詞ボックス編集モーダル -->
-  <div class="modal-overlay" id="lyricsModal">
-    <div class="modal">
-      <h3>歌詞ボックス編集</h3>
-      <label>セクション名・タイトル（例: Aメロ / サビ / 歌詞メモ）</label>
-      <input type="text" id="lyricsTitleInput" placeholder="例: サビ / 歌詞メモ">
-      <label>歌詞</label>
-      <textarea id="lyricsTextInput" style="height: 220px;" placeholder="ここに歌詞を書き込んでください..."></textarea>
-      <div class="modal-actions">
-        <button id="cancelLyricsBtn">キャンセル</button>
-        <button id="confirmLyricsBtn" class="primary">決定</button>
-      </div>
+  <!-- 非モーダル歌詞エディタドック -->
+  <div class="lyrics-drawer" id="lyricsDrawer">
+    <div class="lyrics-drawer-header">
+      <input type="text" id="lyricsTitleInput" placeholder="セクション名（例: Aメロ / サビ）">
+      <button id="deleteDrawerBoxBtn" class="danger" title="この歌詞ボックスを削除">削除</button>
+      <button id="closeDrawerBtn" title="閉じる">✕</button>
+    </div>
+    <div class="lyrics-tools-bar">
+      <button id="insertRubyBtn" title="選択文字にふりがな () を付ける">あ ふりがな</button>
+      <button id="addRefrainBtn" title="選択文字または現在行をリフレイン候補に登録">★ リフレイン登録</button>
+      <span class="lyrics-summary" id="lyricsSummary">0行 / 0音</span>
+    </div>
+    <div class="lyrics-ref-section" id="lyricsRefSection"></div>
+    <div class="lyrics-editor-wrap">
+      <div class="lyrics-gutter" id="lyricsGutter"></div>
+      <textarea id="lyricsTextInput" placeholder="マインドマップを見ながら直接ここに歌詞を書けます&#10;例: 星空(ほしくず)を見上げて"></textarea>
+    </div>
+    <div class="lyrics-drawer-footer">
+      <span>書式: 漢字(よみ) で音数カウント</span>
+      <span>入力と同時に反映</span>
     </div>
   </div>
 
@@ -560,6 +795,35 @@
         lines,
         lineHeight
       };
+    }
+
+    // ふりがな置換 & 音数（モーラ）カウント
+    // 例: 星空(ほしくず) や 明日（あした） -> 括弧内の読みを使って音数を計算
+    function expandFuriganaForCount(line) {
+      return (line || '').replace(/[^\s()（）]+[(（]([ぁ-んァ-ヶー]+)[)）]/g, '$1');
+    }
+
+    function countMorae(line) {
+      const expanded = expandFuriganaForCount(line);
+      // 記号・空白を除去
+      const cleaned = expanded.replace(/[\s、。．，！？!?,.\-「」『』()（）\[\]【】…・〜~♪★☆]/g, '');
+      if (!cleaned) return 0;
+
+      // 日本語（かな・漢字）と英単語の混合をカウント
+      let count = 0;
+      const smallYoon = new Set(['ゃ', 'ゅ', 'ょ', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'ャ', 'ュ', 'ョ', 'ァ', 'ィ', 'ゥ', 'ェ', 'ォ', 'ゎ', 'ヮ']);
+      // 英単語は母音グループ数で概算
+      const nonAscii = cleaned.replace(/[A-Za-z0-9]+/g, m => {
+        const vowels = m.match(/[aeiouyAEIOUY]+/g);
+        count += vowels ? vowels.length : 1;
+        return '';
+      });
+
+      for (const ch of nonAscii) {
+        if (smallYoon.has(ch)) continue;
+        count += 1;
+      }
+      return count;
     }
 
     // テキスト折り返し（日本語・英語両対応）
@@ -812,6 +1076,16 @@
         dim.lines.forEach((line, idx) => {
           ctx.fillText(line, rx + dim.padX, textStartY + idx * dim.lineHeight);
         });
+
+        // 生の行ごとの音数合計を右上に小さく表示
+        if (dim.hasText) {
+          const totalMora = (box.text || '').split('\n').reduce((sum, l) => sum + countMorae(l), 0);
+          ctx.fillStyle = '#9ca3af';
+          ctx.font = `500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${totalMora}音`, rx + dim.w - dim.padX, ry + dim.headerH / 2);
+        }
       });
 
       ctx.restore();
@@ -878,7 +1152,8 @@
         document.getElementById('nodeMenu').classList.remove('active');
       }
       const menu = document.getElementById('boxMenu');
-      if (id) {
+      const drawerOpen = document.getElementById('lyricsDrawer').classList.contains('active');
+      if (id && !drawerOpen) {
         menu.classList.add('active');
         const box = (getCurrentMap().lyricsBoxes || []).find(b => b.id === id);
         updateColorPickerUI('#boxColorPicker', box ? (box.color || '#10b981') : '#10b981');
@@ -1115,7 +1390,7 @@
       modal.classList.remove('active');
     }
 
-    // 歌詞ボックス追加・編集・削除
+    // 歌詞ボックス追加・編集・削除（非モーダル・リアルタイム編集）
     function addLyricsBox() {
       const map = getCurrentMap();
       if (!map.lyricsBoxes) map.lyricsBoxes = [];
@@ -1135,44 +1410,193 @@
       map.lyricsBoxes.push(newBox);
       selectBox(newBox.id);
       markDirty();
-      openLyricsModal(newBox);
+      openLyricsDrawer(newBox);
     }
 
     function deleteLyricsBox(boxId) {
       const map = getCurrentMap();
       if (!map.lyricsBoxes) return;
       map.lyricsBoxes = map.lyricsBoxes.filter(b => b.id !== boxId);
+      if (editingBox && editingBox.id === boxId) {
+        closeLyricsDrawer();
+      }
       selectBox(null);
       markDirty();
     }
 
     let editingBox = null;
-    function openLyricsModal(box) {
+
+    function insertTextAtCursor(textarea, insertStr, cursorOffsetFromEnd = 0) {
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const val = textarea.value;
+      textarea.value = val.slice(0, start) + insertStr + val.slice(end);
+      const newPos = start + insertStr.length + cursorOffsetFromEnd;
+      textarea.setSelectionRange(newPos, newPos);
+      textarea.focus();
+      textarea.dispatchEvent(new Event('input'));
+    }
+
+    function getRepeatedLinesInMap(map) {
+      const counts = new Map();
+      (map.lyricsBoxes || []).forEach(b => {
+        (b.text || '').split('\n').forEach(line => {
+          const trimmed = line.trim();
+          if (trimmed.length >= 2) {
+            counts.set(trimmed, (counts.get(trimmed) || 0) + 1);
+          }
+        });
+      });
+      return [...counts.entries()]
+        .filter(([, c]) => c >= 2)
+        .map(([line]) => line);
+    }
+
+    function updateLyricsGutterAndStats() {
+      const textarea = document.getElementById('lyricsTextInput');
+      const gutter = document.getElementById('lyricsGutter');
+      const summary = document.getElementById('lyricsSummary');
+      const lines = textarea.value.split('\n');
+      const map = getCurrentMap();
+      const refrains = new Set(map.refrains || []);
+      const repeated = new Set(getRepeatedLinesInMap(map));
+
+      let totalMora = 0;
+      let nonEmptyLines = 0;
+      gutter.innerHTML = '';
+
+      lines.forEach(line => {
+        const morae = countMorae(line);
+        totalMora += morae;
+        if (line.trim()) nonEmptyLines++;
+        const div = document.createElement('div');
+        const trimmed = line.trim();
+        const isRef = trimmed && (refrains.has(trimmed) || repeated.has(trimmed));
+        div.className = 'mora-line' + (morae > 0 ? ' has-mora' : '') + (isRef ? ' is-refrain' : '');
+        div.textContent = morae > 0 ? String(morae) : '·';
+        gutter.appendChild(div);
+      });
+
+      gutter.scrollTop = textarea.scrollTop;
+      summary.textContent = `${nonEmptyLines}行 / ${totalMora}音`;
+    }
+
+    function renderLyricsReferences() {
+      const container = document.getElementById('lyricsRefSection');
+      const map = getCurrentMap();
+      const textarea = document.getElementById('lyricsTextInput');
+      container.innerHTML = '';
+
+      // 1) リフレイン候補（手動ピン留め + 自動検出）
+      const pinned = map.refrains || [];
+      const autoRepeats = getRepeatedLinesInMap(map).filter(l => !pinned.includes(l));
+
+      const refrainGroup = document.createElement('div');
+      refrainGroup.className = 'lyrics-ref-group';
+      const refLabel = document.createElement('span');
+      refLabel.className = 'lyrics-ref-label';
+      refLabel.textContent = 'リフレイン:';
+      refrainGroup.appendChild(refLabel);
+
+      if (pinned.length === 0 && autoRepeats.length === 0) {
+        const empty = document.createElement('span');
+        empty.style.fontSize = '11px';
+        empty.style.color = '#6b7280';
+        empty.textContent = '未登録（選択して★登録、または2回以上書いた行を自動表示）';
+        refrainGroup.appendChild(empty);
+      } else {
+        pinned.forEach((phrase, idx) => {
+          const chip = document.createElement('span');
+          chip.className = 'ref-chip refrain';
+          chip.title = 'クリックでカーソル位置に挿入';
+          chip.textContent = '★ ' + phrase;
+          chip.onclick = () => insertTextAtCursor(textarea, phrase);
+
+          const del = document.createElement('span');
+          del.className = 'chip-del';
+          del.textContent = '×';
+          del.title = '候補から削除';
+          del.onclick = e => {
+            e.stopPropagation();
+            map.refrains.splice(idx, 1);
+            markDirty();
+            renderLyricsReferences();
+            updateLyricsGutterAndStats();
+          };
+          chip.appendChild(del);
+          refrainGroup.appendChild(chip);
+        });
+
+        autoRepeats.forEach(phrase => {
+          const chip = document.createElement('span');
+          chip.className = 'ref-chip auto-repeat';
+          chip.title = '2回以上登場した行（クリックで挿入）';
+          chip.textContent = '↻ ' + phrase;
+          chip.onclick = () => insertTextAtCursor(textarea, phrase);
+          refrainGroup.appendChild(chip);
+        });
+      }
+      container.appendChild(refrainGroup);
+
+      // 2) マインドマップ内の語句チップ
+      const nodePhrases = map.nodes
+        .map(n => (n.text || '').replace(/\n/g, ' ').trim())
+        .filter(t => t && t !== '新しいフレーズ' && t !== '（空白）');
+      if (nodePhrases.length > 0) {
+        const mapGroup = document.createElement('div');
+        mapGroup.className = 'lyrics-ref-group';
+        const mapLabel = document.createElement('span');
+        mapLabel.className = 'lyrics-ref-label';
+        mapLabel.textContent = 'マップ語句:';
+        mapGroup.appendChild(mapLabel);
+
+        nodePhrases.forEach(phrase => {
+          const chip = document.createElement('span');
+          chip.className = 'ref-chip';
+          chip.title = 'クリックでカーソル位置に挿入';
+          chip.textContent = phrase;
+          chip.onclick = () => insertTextAtCursor(textarea, phrase);
+          mapGroup.appendChild(chip);
+        });
+        container.appendChild(mapGroup);
+      }
+    }
+
+    function openLyricsDrawer(box) {
       if (!box) return;
       editingBox = box;
+      document.getElementById('boxMenu').classList.remove('active');
       document.getElementById('lyricsTitleInput').value = box.title || '';
       document.getElementById('lyricsTextInput').value = box.text || '';
-      document.getElementById('lyricsModal').classList.add('active');
+      document.getElementById('lyricsDrawer').classList.add('active');
+      renderLyricsReferences();
+      updateLyricsGutterAndStats();
       setTimeout(() => document.getElementById('lyricsTextInput').focus(), 60);
     }
 
-    function closeLyricsModal(save) {
-      const modal = document.getElementById('lyricsModal');
-      if (save && editingBox) {
-        const title = document.getElementById('lyricsTitleInput').value.trim();
-        const text = document.getElementById('lyricsTextInput').value;
-        editingBox.title = title || '歌詞メモ';
-        editingBox.text = text;
-        const map = getCurrentMap();
-        const dim = getLyricsBoxDimensions(editingBox);
-        const safePos = findNonOverlappingPosition(editingBox.x, editingBox.y, dim.w, dim.h, editingBox.id, map.nodes);
-        editingBox.x = safePos.x;
-        editingBox.y = safePos.y;
-        markDirty();
-        draw();
-      }
+    function closeLyricsDrawer() {
       editingBox = null;
-      modal.classList.remove('active');
+      document.getElementById('lyricsDrawer').classList.remove('active');
+      if (selectedBoxId) {
+        selectBox(selectedBoxId);
+      }
+    }
+
+    function syncEditingBoxFromDrawer() {
+      if (!editingBox) return;
+      const title = document.getElementById('lyricsTitleInput').value.trim();
+      const text = document.getElementById('lyricsTextInput').value;
+      editingBox.title = title || '歌詞メモ';
+      editingBox.text = text;
+      const map = getCurrentMap();
+      const dim = getLyricsBoxDimensions(editingBox);
+      const safePos = findNonOverlappingPosition(editingBox.x, editingBox.y, dim.w, dim.h, editingBox.id, map.nodes);
+      editingBox.x = safePos.x;
+      editingBox.y = safePos.y;
+      updateLyricsGutterAndStats();
+      renderLyricsReferences();
+      markDirty();
+      draw();
     }
 
     // マウス操作
@@ -1231,7 +1655,7 @@
       if (hit && hit.type === 'node') {
         openEditModal(hit.item);
       } else if (hit && hit.type === 'box') {
-        openLyricsModal(hit.item);
+        openLyricsDrawer(hit.item);
       } else {
         const map = getCurrentMap();
         const root = map.nodes.find(n => n.parentId === null) || map.nodes[0];
@@ -1271,7 +1695,7 @@
 
         if (now - lastTapTime < 300 && hit) {
           if (hit.type === 'node') openEditModal(hit.item);
-          else if (hit.type === 'box') openLyricsModal(hit.item);
+          else if (hit.type === 'box') openLyricsDrawer(hit.item);
           lastTapTime = 0;
           return;
         }
@@ -1367,15 +1791,20 @@
         if (e.key === 'Escape') {
           closeEditModal(false);
           closeRenameModal(false);
-          closeLyricsModal(false);
           document.getElementById('settingsModal').classList.remove('active');
         } else if (e.key === 'Enter' && document.getElementById('renameModal').classList.contains('active')) {
           e.preventDefault();
           closeRenameModal(true);
         } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.getElementById('editModal').classList.contains('active')) {
           closeEditModal(true);
-        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.getElementById('lyricsModal').classList.contains('active')) {
-          closeLyricsModal(true);
+        }
+        return;
+      }
+
+      const activeTag = document.activeElement ? document.activeElement.tagName : '';
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+        if (e.key === 'Escape' && document.getElementById('lyricsDrawer').classList.contains('active')) {
+          closeLyricsDrawer();
         }
         return;
       }
@@ -1386,7 +1815,7 @@
         } else if (e.key === ' ') {
           e.preventDefault();
           const box = (getCurrentMap().lyricsBoxes || []).find(b => b.id === selectedBoxId);
-          openLyricsModal(box);
+          openLyricsDrawer(box);
         }
         return;
       }
@@ -1422,7 +1851,9 @@
 
     document.getElementById('mapSelect').addEventListener('change', e => {
       appData.currentMapId = e.target.value;
+      closeLyricsDrawer();
       selectNode(null);
+      selectBox(null);
       fitToScreen();
     });
 
@@ -1500,11 +1931,53 @@
     document.getElementById('addLyricsBoxBtn').onclick = addLyricsBox;
     document.getElementById('editBoxBtn').onclick = () => {
       const box = (getCurrentMap().lyricsBoxes || []).find(b => b.id === selectedBoxId);
-      openLyricsModal(box);
+      openLyricsDrawer(box);
     };
     document.getElementById('deleteBoxBtn').onclick = () => selectedBoxId && deleteLyricsBox(selectedBoxId);
-    document.getElementById('cancelLyricsBtn').onclick = () => closeLyricsModal(false);
-    document.getElementById('confirmLyricsBtn').onclick = () => closeLyricsModal(true);
+    document.getElementById('closeDrawerBtn').onclick = closeLyricsDrawer;
+    document.getElementById('deleteDrawerBoxBtn').onclick = () => editingBox && deleteLyricsBox(editingBox.id);
+
+    document.getElementById('lyricsTitleInput').addEventListener('input', syncEditingBoxFromDrawer);
+    document.getElementById('lyricsTextInput').addEventListener('input', syncEditingBoxFromDrawer);
+    document.getElementById('lyricsTextInput').addEventListener('scroll', () => {
+      document.getElementById('lyricsGutter').scrollTop = document.getElementById('lyricsTextInput').scrollTop;
+    });
+
+    document.getElementById('insertRubyBtn').onclick = () => {
+      const ta = document.getElementById('lyricsTextInput');
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const selected = ta.value.slice(start, end);
+      if (selected) {
+        insertTextAtCursor(ta, `${selected}()`, -1);
+      } else {
+        insertTextAtCursor(ta, '漢字()', -1);
+      }
+    };
+
+    document.getElementById('addRefrainBtn').onclick = () => {
+      const ta = document.getElementById('lyricsTextInput');
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      let target = ta.value.slice(start, end).trim();
+      if (!target) {
+        const before = ta.value.slice(0, start);
+        const lineStart = before.lastIndexOf('\n') + 1;
+        const after = ta.value.slice(start);
+        const lineEndOffset = after.indexOf('\n');
+        const lineEnd = lineEndOffset === -1 ? ta.value.length : start + lineEndOffset;
+        target = ta.value.slice(lineStart, lineEnd).trim();
+      }
+      if (!target) return;
+      const map = getCurrentMap();
+      if (!map.refrains) map.refrains = [];
+      if (!map.refrains.includes(target)) {
+        map.refrains.push(target);
+        markDirty();
+        renderLyricsReferences();
+        updateLyricsGutterAndStats();
+      }
+    };
     document.getElementById('fitBtn').onclick = fitToScreen;
 
     // GitHub Gist API 通信処理
