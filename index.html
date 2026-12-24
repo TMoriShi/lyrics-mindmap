@@ -273,11 +273,22 @@
     /* PC向け操作ヒント */
     .hint {
       position: fixed;
-      bottom: 12px;
+      bottom: calc(12px + var(--safe-bottom));
       right: 12px;
       font-size: 11px;
       color: #6b7280;
       pointer-events: none;
+    }
+
+    /* 更新日時表示 */
+    .version-tag {
+      position: fixed;
+      bottom: calc(12px + var(--safe-bottom));
+      left: 12px;
+      font-size: 11px;
+      color: #6b7280;
+      pointer-events: none;
+      z-index: 5;
     }
 
     /* スマホ・タブレット向けレスポンシブ調整 */
@@ -298,6 +309,7 @@
 
       .toolbar-group.map-group select {
         flex: 1;
+        min-width: 0;
         max-width: none;
         font-size: 15px;
       }
@@ -351,6 +363,7 @@
     <div class="toolbar-group map-group">
       <select id="mapSelect" title="曲・テーマ切替"></select>
       <button id="newMapBtn" title="新しいマップを作成">＋新規</button>
+      <button id="renameMapBtn" title="現在のマップ名を変更">✎名称</button>
       <button id="deleteMapBtn" class="danger" title="現在のマップを削除">削除</button>
     </div>
 
@@ -374,6 +387,8 @@
     <div class="color-row" id="colorPicker"></div>
   </div>
 
+  <div class="version-tag">202612242213修正</div>
+
   <div class="hint">
     PC: ドラッグ移動 / ホイールズーム / ダブルクリック編集 / Tab子追加 / Enter兄弟追加
   </div>
@@ -386,6 +401,18 @@
       <div class="modal-actions">
         <button id="cancelEditBtn">キャンセル</button>
         <button id="confirmEditBtn" class="primary">決定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- マップ名変更モーダル -->
+  <div class="modal-overlay" id="renameModal">
+    <div class="modal">
+      <h3>マップ名の変更</h3>
+      <input type="text" id="mapTitleInput" placeholder="曲・マップのタイトルを入力...">
+      <div class="modal-actions">
+        <button id="cancelRenameBtn">キャンセル</button>
+        <button id="confirmRenameBtn" class="primary">変更</button>
       </div>
     </div>
   </div>
@@ -712,6 +739,77 @@
       return '#' + res.slice(0, 3).map(x => parseInt(x).toString(16).padStart(2, '0')).join('');
     }
 
+    const NODE_GAP = 16;
+
+    // 2つの矩形が重なっているか判定（余白込み）
+    function boxesOverlap(ax, ay, aw, ah, bx, by, bw, bh, gap = NODE_GAP) {
+      return (
+        Math.abs(ax - bx) < (aw + bw) / 2 + gap &&
+        Math.abs(ay - by) < (ah + bh) / 2 + gap
+      );
+    }
+
+    // 指定したノードが他のノードと重ならない最も近い位置を探索
+    function findNonOverlappingPosition(targetX, targetY, w, h, excludeId, nodes, gap = NODE_GAP) {
+      const others = nodes
+        .filter(n => n.id !== excludeId)
+        .map(n => {
+          const dim = getNodeDimensions(n);
+          return { x: n.x, y: n.y, w: dim.w, h: dim.h };
+        });
+
+      const hasOverlap = (x, y) => others.some(o => boxesOverlap(x, y, w, h, o.x, o.y, o.w, o.h, gap));
+
+      if (!hasOverlap(targetX, targetY)) {
+        return { x: targetX, y: targetY };
+      }
+
+      // 1) 最小押し出しベクトルで反復解消を試みる
+      let cx = targetX;
+      let cy = targetY;
+      for (let iter = 0; iter < 24; iter++) {
+        let moved = false;
+        for (const o of others) {
+          if (boxesOverlap(cx, cy, w, h, o.x, o.y, o.w, o.h, gap)) {
+            const reqX = (w + o.w) / 2 + gap;
+            const reqY = (h + o.h) / 2 + gap;
+            const dx = cx - o.x;
+            const dy = cy - o.y;
+            const penX = reqX - Math.abs(dx);
+            const penY = reqY - Math.abs(dy);
+
+            if (penX < penY) {
+              cx += (dx >= 0 ? 1 : -1) * (penX + 0.5);
+            } else {
+              cy += (dy >= 0 ? 1 : -1) * (penY + 0.5);
+            }
+            moved = true;
+          }
+        }
+        if (!moved || !hasOverlap(cx, cy)) break;
+      }
+
+      if (!hasOverlap(cx, cy)) {
+        return { x: cx, y: cy };
+      }
+
+      // 2) 密集していて押し出しで解消できない場合は周囲をらせん探索
+      const stepR = 18;
+      for (let r = stepR; r <= 1200; r += stepR) {
+        const count = Math.max(12, Math.floor((2 * Math.PI * r) / 30));
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2;
+          const sx = targetX + Math.cos(angle) * r;
+          const sy = targetY + Math.sin(angle) * r;
+          if (!hasOverlap(sx, sy)) {
+            return { x: sx, y: sy };
+          }
+        }
+      }
+
+      return { x: cx, y: cy };
+    }
+
     // ノード追加・編集・削除（スマホ縦画面では下方向にも展開しやすい配置に調整）
     function addChildNode(parentId) {
       const map = getCurrentMap();
@@ -738,6 +836,11 @@
         parentId: parent.id,
         color: parent.color || COLORS[0]
       };
+      const dim = getNodeDimensions(newNode);
+      const safePos = findNonOverlappingPosition(newNode.x, newNode.y, dim.w, dim.h, newNode.id, map.nodes);
+      newNode.x = safePos.x;
+      newNode.y = safePos.y;
+
       map.nodes.push(newNode);
       selectNode(newNode.id);
       markDirty();
@@ -792,6 +895,11 @@
       if (save && editingNode) {
         const val = document.getElementById('nodeTextInput').value.trim();
         editingNode.text = val || '（空白）';
+        const map = getCurrentMap();
+        const dim = getNodeDimensions(editingNode);
+        const safePos = findNonOverlappingPosition(editingNode.x, editingNode.y, dim.w, dim.h, editingNode.id, map.nodes);
+        editingNode.x = safePos.x;
+        editingNode.y = safePos.y;
         markDirty();
         draw();
       }
@@ -817,10 +925,15 @@
     window.addEventListener('mousemove', e => {
       if (draggingNodeId) {
         const pos = screenToWorld(e.clientX, e.clientY);
-        const node = getCurrentMap().nodes.find(n => n.id === draggingNodeId);
+        const map = getCurrentMap();
+        const node = map.nodes.find(n => n.id === draggingNodeId);
         if (node) {
-          node.x = pos.x - nodeDragOffset.x;
-          node.y = pos.y - nodeDragOffset.y;
+          const desiredX = pos.x - nodeDragOffset.x;
+          const desiredY = pos.y - nodeDragOffset.y;
+          const dim = getNodeDimensions(node);
+          const safePos = findNonOverlappingPosition(desiredX, desiredY, dim.w, dim.h, node.id, map.nodes);
+          node.x = safePos.x;
+          node.y = safePos.y;
           markDirty();
           draw();
         }
@@ -852,6 +965,10 @@
           parentId: root.id,
           color: root.color || COLORS[0]
         };
+        const dim = getNodeDimensions(newNode);
+        const safePos = findNonOverlappingPosition(newNode.x, newNode.y, dim.w, dim.h, newNode.id, map.nodes);
+        newNode.x = safePos.x;
+        newNode.y = safePos.y;
         map.nodes.push(newNode);
         selectNode(newNode.id);
         markDirty();
@@ -909,10 +1026,15 @@
         const t = e.touches[0];
         if (draggingNodeId) {
           const pos = screenToWorld(t.clientX, t.clientY);
-          const node = getCurrentMap().nodes.find(n => n.id === draggingNodeId);
+          const map = getCurrentMap();
+          const node = map.nodes.find(n => n.id === draggingNodeId);
           if (node) {
-            node.x = pos.x - nodeDragOffset.x;
-            node.y = pos.y - nodeDragOffset.y;
+            const desiredX = pos.x - nodeDragOffset.x;
+            const desiredY = pos.y - nodeDragOffset.y;
+            const dim = getNodeDimensions(node);
+            const safePos = findNonOverlappingPosition(desiredX, desiredY, dim.w, dim.h, node.id, map.nodes);
+            node.x = safePos.x;
+            node.y = safePos.y;
             markDirty();
             draw();
           }
@@ -956,8 +1078,12 @@
       if (document.querySelector('.modal-overlay.active')) {
         if (e.key === 'Escape') {
           closeEditModal(false);
+          closeRenameModal(false);
           document.getElementById('settingsModal').classList.remove('active');
-        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        } else if (e.key === 'Enter' && document.getElementById('renameModal').classList.contains('active')) {
+          e.preventDefault();
+          closeRenameModal(true);
+        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.getElementById('editModal').classList.contains('active')) {
           closeEditModal(true);
         }
         return;
@@ -1014,6 +1140,34 @@
       fitToScreen();
       markDirty();
     });
+
+    function openRenameModal() {
+      const cur = getCurrentMap();
+      const input = document.getElementById('mapTitleInput');
+      input.value = cur.title || '';
+      document.getElementById('renameModal').classList.add('active');
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 60);
+    }
+
+    function closeRenameModal(save) {
+      const modal = document.getElementById('renameModal');
+      if (save) {
+        const newTitle = document.getElementById('mapTitleInput').value.trim();
+        if (newTitle) {
+          getCurrentMap().title = newTitle;
+          refreshMapSelect();
+          markDirty();
+        }
+      }
+      modal.classList.remove('active');
+    }
+
+    document.getElementById('renameMapBtn').addEventListener('click', openRenameModal);
+    document.getElementById('cancelRenameBtn').addEventListener('click', () => closeRenameModal(false));
+    document.getElementById('confirmRenameBtn').addEventListener('click', () => closeRenameModal(true));
 
     document.getElementById('deleteMapBtn').addEventListener('click', () => {
       const keys = Object.keys(appData.maps);
